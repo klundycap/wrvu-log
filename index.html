@@ -113,11 +113,11 @@ input[type=search],input[type=number],input[type=text],select,textarea{font-size
 .step span{min-width:30px;text-align:center;font-weight:700}
 .rv{grid-area:v;text-align:right;min-width:72px}.rv b{display:block;font-size:17px}.rv small{color:var(--mut);font-size:13px}
 .mods{grid-area:m;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.lat{display:flex;border:1px solid var(--line);border-radius:11px;overflow:hidden}
-.lat button,.m51{min-height:40px;padding:0 14px;border:0;background:var(--bg);font-size:14px;font-weight:600;color:var(--mut)}
-.lat button+button{border-left:1px solid var(--line)}
-.lat button.on{background:var(--g);color:var(--lime)}
-.m51{border:1px solid var(--line);border-radius:11px}.m51.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.lat,.m51{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:11px;background:var(--bg);font-size:14px;font-weight:600;color:var(--mut)}
+.lat{min-width:132px;color:var(--ink);background:var(--card)}
+.lat::before{content:"\21C4";margin-right:7px;opacity:.55}
+.lat.on{background:var(--g);border-color:var(--g);color:var(--lime)}
+.m51.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .nomod{grid-area:m;color:var(--mut);font-size:12.5px}
 .ftot{display:flex;justify-content:space-between;padding:14px 0;font-weight:700;font-size:17px}
 .note{display:block;margin-top:16px;font-size:14px;color:var(--mut)}.note textarea{margin-top:6px;min-height:70px;color:var(--ink)}
@@ -428,7 +428,7 @@ function renderTally(){
     return `<div class="row"><div class="rc"><b>${esc(l.c)}</b><small>${esc(k?k.d:(l.d||'Removed code'))} · ${f2(unitW(l))} ea</small></div>
     <div class="step"><button data-dec="${i}" aria-label="Remove one">−</button><span class="num">${l.q}</span><button data-inc="${i}" aria-label="Add one">+</button></div>
     <div class="rv num"><b>${f2(w)}</b><small>${usd2(w*c)}</small></div>${imgNote(k,d)?imgChips(k,i):''}
-    ${(k&&(k.bil||k.m51))||l.m?`<div class="mods">${!k||k.bil||l.m==='50'?`<div class="lat" role="group" aria-label="Laterality"><button data-m="${i}:" class="${l.m==='50'?'':'on'}" aria-pressed="${l.m!=='50'}">Unilateral</button><button data-m="${i}:50" class="${l.m==='50'?'on':''}" aria-pressed="${l.m==='50'}">Bilateral ×1.5</button></div>`:''}${!k||k.m51||l.m==='51'?`<button class="m51 ${l.m==='51'?'on':''}" data-m="${i}:${l.m==='51'?'':'51'}" aria-pressed="${l.m==='51'}">−51 ×0.5</button>`:''}</div>`:`<small class="nomod">${k&&k.req?'Add-on · no modifier':'No modifier'}</small>`}</div>`}).join('')
+    ${(k&&(k.bil||k.m51))||l.m?`<div class="mods">${!k||k.bil||l.m==='50'?`<button class="lat${l.m==='50'?' on':''}" data-m="${i}:${l.m==='50'?'':'50'}" aria-pressed="${l.m==='50'}" title="Tap to switch">${l.m==='50'?'Bilateral ×1.5':'Unilateral'}</button>`:''}${!k||k.m51||l.m==='51'?`<button class="m51 ${l.m==='51'?'on':''}" data-m="${i}:${l.m==='51'?'':'51'}" aria-pressed="${l.m==='51'}">−51 ×0.5</button>`:''}</div>`:`<small class="nomod">${k&&k.req?'Add-on · no modifier':'No modifier'}</small>`}</div>`}).join('')
     +`<div class="ftot"><span>Day total</span><span class="num">${f2(dw(d))} wRVU · ${usd2(dw(d)*c)}</span></div>`;
   if(document.activeElement!==$('#note'))$('#note').value=d.note||'';
 }
