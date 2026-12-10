@@ -93,6 +93,12 @@ input[type=search],input[type=number],input[type=text],select,textarea{font-size
 .step button{width:40px;height:40px;border:0;background:var(--card);font-size:20px}
 .step span{min-width:30px;text-align:center;font-weight:700}
 .rv{grid-area:v;text-align:right;min-width:72px}.rv b{display:block;font-size:17px}.rv small{color:var(--mut);font-size:13px}
+.mods{grid-area:m;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.lat{display:flex;border:1px solid var(--line);border-radius:11px;overflow:hidden}
+.lat button,.m51{min-height:40px;padding:0 14px;border:0;background:var(--bg);font-size:14px;font-weight:600;color:var(--mut)}
+.lat button+button{border-left:1px solid var(--line)}
+.lat button.on{background:var(--g);color:var(--lime)}
+.m51{border:1px solid var(--line);border-radius:11px}.m51.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .nomod{grid-area:m;color:var(--mut);font-size:12.5px}
 .ftot{display:flex;justify-content:space-between;padding:14px 0;font-weight:700;font-size:17px}
 .note{display:block;margin-top:16px;font-size:14px;color:var(--mut)}.note textarea{margin-top:6px;min-height:70px;color:var(--ink)}
@@ -385,7 +391,7 @@ function renderTally(){
     return `<div class="row"><div class="rc"><b>${esc(l.c)}</b><small>${esc(k?k.d:(l.d||'Removed code'))} · ${f2(unitW(l))} ea</small>${imgNote(k,d)?`<small class="imgn">${esc(imgNote(k,d))}</small>`:''}</div>
     <div class="step"><button data-dec="${i}" aria-label="Remove one">−</button><span class="num">${l.q}</span><button data-inc="${i}" aria-label="Add one">+</button></div>
     <div class="rv num"><b>${f2(w)}</b><small>${usd2(w*c)}</small></div>
-    ${(k&&(k.bil||k.m51))||l.m?`<select data-mod="${i}" aria-label="Modifier"><option value="" ${!l.m?'selected':''}>No modifier ×1</option>${!k||k.bil||l.m==='50'?`<option value="50" ${l.m==='50'?'selected':''}>−50 bilateral ×1.5</option>`:''}${!k||k.m51||l.m==='51'?`<option value="51" ${l.m==='51'?'selected':''}>−51 multiple ×0.5</option>`:''}</select>`:`<small class="nomod">${k&&k.req?'Add-on · no modifier':'No modifier'}</small>`}</div>`}).join('')
+    ${(k&&(k.bil||k.m51))||l.m?`<div class="mods">${!k||k.bil||l.m==='50'?`<div class="lat" role="group" aria-label="Laterality"><button data-m="${i}:" class="${l.m==='50'?'':'on'}" aria-pressed="${l.m!=='50'}">Unilateral</button><button data-m="${i}:50" class="${l.m==='50'?'on':''}" aria-pressed="${l.m==='50'}">Bilateral ×1.5</button></div>`:''}${!k||k.m51||l.m==='51'?`<button class="m51 ${l.m==='51'?'on':''}" data-m="${i}:${l.m==='51'?'':'51'}" aria-pressed="${l.m==='51'}">−51 ×0.5</button>`:''}</div>`:`<small class="nomod">${k&&k.req?'Add-on · no modifier':'No modifier'}</small>`}</div>`}).join('')
     +`<div class="ftot"><span>Day total</span><span class="num">${f2(dw(d))} wRVU · ${usd2(dw(d)*c)}</span></div>`;
   if(document.activeElement!==$('#note'))$('#note').value=d.note||'';
 }
@@ -461,6 +467,7 @@ function restore(text){try{const r=JSON.parse(text);if(!valid(r))throw 0;S=norm(
 document.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;const D=t.dataset;
   if(D.add){const k=codeOf(D.add);mutate(D.add,()=>{const d=getDay(cur,true),l=d.items.find(x=>x.c===D.add&&!x.m);if(l)l.q++;else d.items.push({c:D.add,m:'',q:1,w:k.w,d:k.d})},`+1 ${D.add} · ${f2(k.w)} wRVU`+(k.img?`. ${k.img.t}`:''))}
+  else if(D.m!=null){const[i,v]=D.m.split(':'),l=getDay(cur).items[+i];if((l.m||'')!==v)mutate(l.c,()=>{l.m=v})}
   else if(D.combo){const c=COMBOS.find(x=>x.id===D.combo);mutate(c.codes[0],()=>{const d=getDay(cur,true);for(const cc of c.codes){const k=codeOf(cc),l=d.items.find(x=>x.c===cc&&!x.m);if(l)l.q++;else d.items.push({c:cc,m:'',q:1,w:k.w,d:k.d})}},`+ ${c.name}: ${c.codes.join(' + ')}`)}
   else if(D.inc!=null){const l=getDay(cur).items[+D.inc];mutate(l.c,()=>{l.q++})}
   else if(D.dec!=null){const d=getDay(cur),i=+D.dec,l=d.items[i];mutate(l.c,()=>{l.q--;if(l.q<=0)d.items.splice(i,1)},l.q<=1?`Removed ${l.c}`:null)}
