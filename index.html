@@ -79,6 +79,7 @@ input[type=search],input[type=number],input[type=text],select,textarea{font-size
 .k{display:grid;grid-template-columns:1fr auto;text-align:left;gap:2px 8px;padding:10px 12px;min-height:64px;border:1px solid var(--line);border-radius:14px;background:var(--card);transition:transform .08s}
 .gh{grid-column:1/-1;font:600 13px Inter,sans-serif;color:var(--mut);padding:10px 2px 0;border-bottom:1px solid var(--line);padding-bottom:4px}
 .gh:first-child{padding-top:0}
+.k.dim{opacity:.45}
 .k:active{transform:scale(.97);background:var(--accbg)}
 .k b{font:700 17px "Inter Tight",sans-serif}.k i{font-style:normal;font-weight:600;color:var(--acc);font-size:14px}
 .k span{grid-column:1/-1;font-size:12.5px;color:var(--mut);line-height:1.3}
@@ -90,6 +91,7 @@ input[type=search],input[type=number],input[type=text],select,textarea{font-size
 .step button{width:40px;height:40px;border:0;background:var(--card);font-size:20px}
 .step span{min-width:30px;text-align:center;font-weight:700}
 .rv{grid-area:v;text-align:right;min-width:72px}.rv b{display:block;font-size:17px}.rv small{color:var(--mut);font-size:13px}
+.nomod{grid-area:m;color:var(--mut);font-size:12.5px}
 .ftot{display:flex;justify-content:space-between;padding:14px 0;font-weight:700;font-size:17px}
 .note{display:block;margin-top:16px;font-size:14px;color:var(--mut)}.note textarea{margin-top:6px;min-height:70px;color:var(--ink)}
 .btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600}
@@ -163,6 +165,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:7px 4px;b
 <style>
 .cl{display:grid;grid-template-columns:minmax(0,1fr) 92px 44px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .cl b{font:700 16px "Inter Tight",sans-serif}.cl small{display:block;color:var(--mut);font-size:12.5px;line-height:1.3}
+.cl small.rl{color:var(--acc)}
 .cl input{min-height:40px;text-align:right;padding:6px 8px}
 .x{width:40px;height:40px;border:0;border-radius:10px;background:none;color:var(--coral);font-size:20px}
 .addc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
@@ -173,7 +176,7 @@ textarea.io{min-height:90px;font-size:13px;font-family:ui-monospace,monospace;ma
 </style>
 <section id="v-codes" hidden>
   <h2>Code library <small id="ccount"></small></h2>
-  <p class="fine">Defaults are CY2026 Medicare work RVUs. Non-time-based procedure codes include CMS's −2.5% efficiency adjustment; E/M codes do not. Edit any value to match the RVU year in your contract — changes apply to every logged day. Modifier −50 credits 150%, −51 credits 50%; add-on codes are exempt from −51.</p>
+  <p class="fine">Defaults are CY2026 Medicare work RVUs. Non-time-based procedure codes include CMS's −2.5% efficiency adjustment; E/M codes do not. Edit any value to match the RVU year in your contract — changes apply to every logged day. Modifier −50 credits 150%, −51 credits 50%. Each code only offers the modifiers it can take, and add-on and guidance codes need their primary code logged that day (a −50 line counts as two sides). The day log can't see which patient a code belongs to, so same-patient conflicts like 64625 with 64635 aren't checked.</p>
   <input type="search" id="cq" placeholder="Filter codes" autocomplete="off">
   <div id="clist"></div>
   <h2>Add a custom code</h2>
@@ -183,7 +186,10 @@ textarea.io{min-height:90px;font-size:13px;font-family:ui-monospace,monospace;ma
     <input class="full" type="text" name="d" placeholder="Description" required>
     <input type="text" name="sub" placeholder="Group (e.g. Lumbar/sacral)">
     <select name="cat"><option>Spine</option><option>RFA</option><option>Joint/Nerve</option><option>Neuromod</option><option>Guidance</option><option>E/M</option><option selected>Custom</option></select>
+    <label class="chk"><input type="checkbox" name="bil"> −50 bilateral allowed</label>
     <label class="chk"><input type="checkbox" name="a"> Add-on code</label>
+    <input type="text" name="req" placeholder="Add-on: primary code(s), comma-separated">
+    <input type="number" name="cap" inputmode="numeric" min="1" step="1" placeholder="Max per primary side (1)">
     <button class="btn pri full" type="submit">Add code</button>
   </form>
   <h2>Backup</h2>
@@ -243,14 +249,33 @@ const DEF=[
 ['63650','SCS percutaneous lead (trial/implant)',6.97,'Neuromod','Spinal cord stimulation']
 ];
 const KEY='wrvu-log-v1',MOD={'':1,'50':1.5,'51':0.5},CATS=['Frequent','E/M','Spine','RFA','Joint/Nerve','Guidance','Neuromod','Custom'];
-const defCodes=()=>DEF.map(([c,d,w,cat,sub,a])=>({c,d,w,cat,sub,addon:!!a}));
+// Billing rules. bil: −50 allowed (MPFS bilateral indicator 1). m51: −51 allowed. req/cap: add-on or guidance code that needs
+// one of req logged the same day, at most cap per primary side (a −50 line counts as 2 sides). Caps of 1 follow the
+// Medicare LCD limit of 2 levels/joints per session for ESI, facet and RFA.
+const EM=['99202','99203','99204','99205','99212','99213','99214','99215'];
+const RULE={G2211:{req:EM,cap:1},'99417':{req:['99205','99215'],cap:4},
+ '62321':{m51:1},'62323':{m51:1},
+ '64479':{bil:1,m51:1},'64480':{bil:1,req:['64479'],cap:1},'64483':{bil:1,m51:1},'64484':{bil:1,req:['64483'],cap:1},
+ '64490':{bil:1,m51:1},'64491':{bil:1,req:['64490'],cap:1},'64492':{bil:1,req:['64491'],cap:1},
+ '64493':{bil:1,m51:1},'64494':{bil:1,req:['64493'],cap:1},'64495':{bil:1,req:['64494'],cap:1},
+ '27096':{bil:1,m51:1},'64451':{bil:1,m51:1},
+ '64633':{bil:1,m51:1},'64634':{bil:1,req:['64633'],cap:1},'64635':{bil:1,m51:1},'64636':{bil:1,req:['64635'],cap:1},
+ '64625':{bil:1,m51:1},'64624':{bil:1,m51:1},'64454':{bil:1,m51:1},
+ '20610':{bil:1,m51:1},'20611':{bil:1,m51:1},'20605':{bil:1,m51:1},'20552':{m51:1},'20553':{m51:1},
+ '64405':{bil:1,m51:1},'64450':{bil:1,m51:1},'64510':{m51:1},'64520':{bil:1,m51:1},
+ '77003':{req:['64405','64450'],cap:1},'76942':{req:['64405','64450','64510','64520'],cap:1},
+ '63650':{m51:1}};
+const withRule=k=>{const r=RULE[k.c]||{};return Object.assign(k,{bil:!!r.bil,m51:!!r.m51,req:r.req||null,cap:r.cap||1})};
+const defCodes=()=>DEF.map(([c,d,w,cat,sub,a])=>withRule({c,d,w,cat,sub,addon:!!a}));
 const DROPPED=['62322'];
 const defSet={cf:60,d:4,vac:5,cme:1,hol:6,base:0,wi:''};
-const fresh=()=>({v:1,cv:2,settings:{...defSet},codes:defCodes(),days:{}});
+const fresh=()=>({v:1,cv:3,settings:{...defSet},codes:defCodes(),days:{}});
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function valid(r){return r&&r.v===1&&typeof r.days==='object'}
-function norm(r){const o=r.settings||{};if(o.d==null&&(o.dC!=null||o.dP!=null||o.dM!=null))o.d=(+o.dC||0)+(+o.dP||0)+(+o.dM||0);delete o.dC;delete o.dP;delete o.dM;r.settings={...defSet,...o};if(!Array.isArray(r.codes)||!r.codes.length)r.codes=defCodes();if((r.cv||1)<2){r.codes=r.codes.filter(k=>!DROPPED.includes(k.c));for(const k of r.codes){const df=DEF.find(x=>x[0]===k.c);if(df){k.sub=df[4];k.d=df[1]}}r.cv=2}for(const k of r.codes)k.sub=k.sub||'Other';r.days=r.days||{};for(const k in r.days){const d=r.days[k];d.items=Array.isArray(d.items)?d.items:[];delete d.type;d.note=d.note||''}return r}
+function norm(r){const o=r.settings||{};if(o.d==null&&(o.dC!=null||o.dP!=null||o.dM!=null))o.d=(+o.dC||0)+(+o.dP||0)+(+o.dM||0);delete o.dC;delete o.dP;delete o.dM;r.settings={...defSet,...o};if(!Array.isArray(r.codes)||!r.codes.length)r.codes=defCodes();if((r.cv||1)<2){r.codes=r.codes.filter(k=>!DROPPED.includes(k.c));for(const k of r.codes){const df=DEF.find(x=>x[0]===k.c);if(df){k.sub=df[4];k.d=df[1]}}r.cv=2}for(const k of r.codes)k.sub=k.sub||'Other';if((r.cv||1)<3){for(const k of r.codes){if(DEF.some(x=>x[0]===k.c))withRule(k);else Object.assign(k,{bil:true,m51:!k.addon,req:null,cap:1})}r.cv=3}
+  for(const k of r.codes){if(k.bil==null)k.bil=true;if(k.m51==null)k.m51=!k.addon;k.cap=k.cap||1}
+  for(const kk in r.days)for(const l of r.days[kk].items){const k=r.codes.find(x=>x.c===l.c);if(k&&((l.m==='50'&&!k.bil)||(l.m==='51'&&!k.m51)))l.m=''}r.days=r.days||{};for(const k in r.days){const d=r.days[k];d.items=Array.isArray(d.items)?d.items:[];delete d.type;d.note=d.note||''}return r}
 function load(){try{const r=JSON.parse(localStorage.getItem(KEY)||'null');if(valid(r))return norm(r)}catch(e){}return fresh()}
 let S=load();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -263,6 +288,22 @@ const sd=s=>pd(s).toLocaleDateString('en-US',{month:'short',day:'numeric'});
 let cur=today(),tab='day',cat=null,undo=null,openWk=null,tt=null;
 const arm={};
 const codeOf=c=>S.codes.find(x=>x.c===c);
+const sidesOf=(d,c)=>d.items.filter(l=>l.c===c).reduce((a,l)=>a+l.q*(l.m==='50'?2:1),0);
+const reqList=k=>k.req.length>=8&&EM.every(c=>k.req.includes(c))?'an office E/M visit':k.req.length>3?k.req.slice(0,3).join('/')+'…':k.req.join(' or ');
+function check(d,acted){
+  for(const l of d.items){const k=codeOf(l.c);if(!k)continue;
+    if(l.m==='50'&&!k.bil)return `${k.c} can’t be billed bilaterally (−50)`;
+    if(l.m==='51'&&!k.m51)return `${k.c} doesn’t take −51`}
+  for(const k of S.codes){if(!k.req||!k.req.length)continue;const need=sidesOf(d,k.c);if(!need)continue;
+    const have=k.req.reduce((a,c)=>a+sidesOf(d,c),0);
+    if(need>have*k.cap){
+      if(acted&&acted!==k.c)return `Reduce ${k.c} first — it depends on ${reqList(k)}`;
+      return have?`${k.c}: max ${k.cap} per ${reqList(k)} side (${have} side${have==1?'':'s'} logged)`:`${k.c} needs ${reqList(k)} logged first`}}
+  return null}
+function mutate(acted,fn,msg){snap();fn();const d=S.days[cur],err=d?check(d,acted):null;
+  if(err){if(undo.day)S.days[cur]=undo.day;else delete S.days[cur];undo=null;renderDayAll();toast(err,false);return}
+  commit();if(msg)toast(msg,true)}
+function canAdd(k){if(!k.req||!k.req.length)return true;const d=getDay(cur);if(!d)return false;return sidesOf(d,k.c)+1<=k.req.reduce((a,c)=>a+sidesOf(d,c),0)*k.cap}
 const unitW=l=>{const k=codeOf(l.c);return k?k.w:(l.w||0)};
 const lw=l=>unitW(l)*(MOD[l.m||'']??1)*l.q;
 const dw=d=>d?d.items.reduce((a,l)=>a+lw(l),0):0;
@@ -305,7 +346,7 @@ function renderGrid(){
   const q=$('#q').value.trim().toLowerCase();
   let list=q?S.codes.filter(k=>(k.c+' '+k.d).toLowerCase().includes(q)):cat==='Frequent'?fq.map(codeOf).filter(Boolean):S.codes.filter(k=>k.cat===cat);
   $('#chips').style.opacity=q?.4:1;
-  const btn=k=>`<button class="k" data-add="${esc(k.c)}"><b>${esc(k.c)}</b><i class="num">${f2(k.w)}</i><span>${esc(k.d)}</span></button>`;
+  const btn=k=>`<button class="k${canAdd(k)?'':' dim'}" data-add="${esc(k.c)}"><b>${esc(k.c)}</b><i class="num">${f2(k.w)}</i><span>${esc(k.d)}</span></button>`;
   let html;
   if(!list.length)html='<div class="empty" style="grid-column:1/-1">No matching codes. Add it under Codes.</div>';
   else if(q||cat==='Frequent')html=list.map(btn).join('');
@@ -321,7 +362,7 @@ function renderTally(){
     return `<div class="row"><div class="rc"><b>${esc(l.c)}</b><small>${esc(k?k.d:(l.d||'Removed code'))} · ${f2(unitW(l))} ea</small></div>
     <div class="step"><button data-dec="${i}" aria-label="Remove one">−</button><span class="num">${l.q}</span><button data-inc="${i}" aria-label="Add one">+</button></div>
     <div class="rv num"><b>${f2(w)}</b><small>${usd2(w*c)}</small></div>
-    <select data-mod="${i}" aria-label="Modifier"><option value="" ${!l.m?'selected':''}>No modifier ×1</option><option value="50" ${l.m==='50'?'selected':''}>−50 bilateral ×1.5</option>${ad?'':`<option value="51" ${l.m==='51'?'selected':''}>−51 multiple ×0.5</option>`}</select></div>`}).join('')
+    ${(k&&(k.bil||k.m51))||l.m?`<select data-mod="${i}" aria-label="Modifier"><option value="" ${!l.m?'selected':''}>No modifier ×1</option>${!k||k.bil||l.m==='50'?`<option value="50" ${l.m==='50'?'selected':''}>−50 bilateral ×1.5</option>`:''}${!k||k.m51||l.m==='51'?`<option value="51" ${l.m==='51'?'selected':''}>−51 multiple ×0.5</option>`:''}</select>`:`<small class="nomod">${k&&k.req?'Add-on · no modifier':'No modifier'}</small>`}</div>`}).join('')
     +`<div class="ftot"><span>Day total</span><span class="num">${f2(dw(d))} wRVU · ${usd2(dw(d)*c)}</span></div>`;
   if(document.activeElement!==$('#note'))$('#note').value=d.note||'';
 }
@@ -375,11 +416,12 @@ function renderProj(){
 
 function wiText(){const st=stats(),c=cf(),base=num(S.settings.base),wi=S.settings.wi===''?st.perDay:num(S.settings.wi),a=wi*st.annDays;
   return `${f2(wi)} wRVU/day × ${f2(st.annDays).replace(/\.00$/,'')} days = <b class="num">${Math.round(a).toLocaleString()}</b> wRVU → <b class="num">${usd(a*c)}</b>${base>0?` · paid ${usd(Math.max(base,a*c))} with guarantee`:''}`}
+function ruleText(k){const p=[];if(k.bil)p.push('−50 ok');if(k.m51)p.push('−51 ok');if(!k.bil&&!k.m51&&!(k.req&&k.req.length))p.push('no modifiers');if(k.req&&k.req.length)p.push(`needs ${reqList(k)}, max ${k.cap}/side`);return p.join(' · ')}
 function renderCodes(){
   const q=$('#cq').value.trim().toLowerCase();
   const list=S.codes.filter(k=>!q||(k.c+' '+k.d+' '+k.cat).toLowerCase().includes(q));
   $('#ccount').textContent=S.codes.length+' codes';
-  $('#clist').innerHTML=list.map(k=>`<div class="cl"><div><b>${esc(k.c)}</b><small>${esc(k.d)} · ${esc(k.cat)} › ${esc(k.sub)}${k.addon?' · add-on':''}</small></div><input type="number" inputmode="decimal" step="0.01" min="0" value="${k.w}" data-w="${esc(k.c)}" aria-label="wRVU for ${esc(k.c)}"><button class="x" data-del="${esc(k.c)}" aria-label="Delete ${esc(k.c)}">×</button></div>`).join('')||'<div class="empty">No codes match.</div>';
+  $('#clist').innerHTML=list.map(k=>`<div class="cl"><div><b>${esc(k.c)}</b><small>${esc(k.d)} · ${esc(k.cat)} › ${esc(k.sub)}</small><small class="rl">${esc(ruleText(k))}</small></div><input type="number" inputmode="decimal" step="0.01" min="0" value="${k.w}" data-w="${esc(k.c)}" aria-label="wRVU for ${esc(k.c)}"><button class="x" data-del="${esc(k.c)}" aria-label="Delete ${esc(k.c)}">×</button></div>`).join('')||'<div class="empty">No codes match.</div>';
 }
 
 function show(t){tab=t;for(const b of document.querySelectorAll('#nav button'))b.classList.toggle('on',b.dataset.tab===t);
@@ -395,9 +437,9 @@ function restore(text){try{const r=JSON.parse(text);if(!valid(r))throw 0;S=norm(
 
 document.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;const D=t.dataset;
-  if(D.add){snap();const d=getDay(cur,true),k=codeOf(D.add);const l=d.items.find(x=>x.c===D.add&&!x.m);if(l)l.q++;else d.items.push({c:D.add,m:'',q:1,w:k.w,d:k.d});commit();toast(`+1 ${D.add} · ${f2(k.w)} wRVU`,true)}
-  else if(D.inc!=null){snap();getDay(cur).items[+D.inc].q++;commit()}
-  else if(D.dec!=null){snap();const d=getDay(cur),l=d.items[+D.dec];l.q--;if(l.q<=0){d.items.splice(+D.dec,1);toast(`Removed ${l.c}`,true)}commit()}
+  if(D.add){const k=codeOf(D.add);mutate(D.add,()=>{const d=getDay(cur,true),l=d.items.find(x=>x.c===D.add&&!x.m);if(l)l.q++;else d.items.push({c:D.add,m:'',q:1,w:k.w,d:k.d})},`+1 ${D.add} · ${f2(k.w)} wRVU`)}
+  else if(D.inc!=null){const l=getDay(cur).items[+D.inc];mutate(l.c,()=>{l.q++})}
+  else if(D.dec!=null){const d=getDay(cur),i=+D.dec,l=d.items[i];mutate(l.c,()=>{l.q--;if(l.q<=0)d.items.splice(i,1)},l.q<=1?`Removed ${l.c}`:null)}
   else if(D.cat){cat=D.cat;$('#q').value='';renderGrid()}
   else if(D.tab)show(D.tab);
   else if(D.wk){openWk=openWk===D.wk?null:D.wk;renderWeeks()}
@@ -412,14 +454,18 @@ $('#q').oninput=renderGrid;
 $('#note').oninput=e=>{const d=getDay(cur,true);d.note=e.target.value;prune();save()};
 $('#clr').onclick=e=>confirm2('clr',e.target,'Clear this day',()=>{snap();delete S.days[cur];save();renderDayAll();toast('Day cleared',true)});
 document.addEventListener('change',e=>{const t=e.target;
-  if(t.dataset.mod!=null){snap();getDay(cur).items[+t.dataset.mod].m=t.value;commit()}
+  if(t.dataset.mod!=null){const l=getDay(cur).items[+t.dataset.mod];mutate(l.c,()=>{l.m=t.value})}
   else if(t.dataset.w){const k=codeOf(t.dataset.w);if(k){k.w=Math.max(0,num(t.value));save();renderHead();toast(`${k.c} set to ${f2(k.w)} wRVU`,false)}}
 });
 $('#pform').oninput=e=>{const s=e.target.dataset.s;if(!s)return;S.settings[s]=e.target.value===''?'':num(e.target.value);save();renderProj();renderHead()};
 $('#v-proj').addEventListener('input',e=>{if(e.target.id==='wi'){S.settings.wi=e.target.value;save();$('#wigap').innerHTML=wiText()}});
 $('#cq').oninput=renderCodes;
 $('#addc').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),c=String(f.get('c')).trim().toUpperCase();if(!c)return;
-  const k={c,d:String(f.get('d')).trim(),w:Math.max(0,num(f.get('w'))),cat:String(f.get('cat')),sub:String(f.get('sub')||'').trim()||'Other',addon:!!f.get('a')};
+  const addon=!!f.get('a'),cat=String(f.get('cat')),req=String(f.get('req')||'').split(/[\s,]+/).map(x=>x.trim().toUpperCase()).filter(Boolean);
+  if(addon&&!req.length){toast('Add-on codes need their primary code(s)',false);return}
+  const bad=req.filter(x=>!codeOf(x));if(bad.length){toast(`Unknown primary code: ${bad.join(', ')}`,false);return}
+  const k={c,d:String(f.get('d')).trim(),w:Math.max(0,num(f.get('w'))),cat,sub:String(f.get('sub')||'').trim()||'Other',addon,
+    bil:!!f.get('bil'),m51:!addon&&cat!=='E/M'&&cat!=='Guidance',req:req.length?req:null,cap:Math.max(1,Math.round(num(f.get('cap')))||1)};
   const i=S.codes.findIndex(x=>x.c===c);if(i>=0)S.codes[i]=k;else S.codes.push(k);save();e.target.reset();renderCodes();toast(`${c} ${i>=0?'updated':'added'}`,false)};
 $('#dcsv').onclick=()=>dl(`wrvu-log-${today()}.csv`,csv(),'text/csv');
 $('#djson').onclick=()=>dl(`wrvu-backup-${today()}.json`,JSON.stringify(S),'application/json');
