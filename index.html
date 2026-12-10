@@ -108,6 +108,8 @@ input[type=search],input[type=number],input[type=text],select,textarea{font-size
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"c s v" "m m m" "n n n";gap:8px 10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .rc{grid-area:c}.rc b{font:700 17px "Inter Tight",sans-serif}.rc small{display:block;color:var(--mut);font-size:13px;line-height:1.3}
 .row select{grid-area:m;min-height:38px;padding:6px 10px;font-size:14px;width:auto;justify-self:start}
+.del{grid-area:s;width:40px;height:40px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--coral);font-size:20px;line-height:1}
+.itag{grid-area:n;font-size:12.5px;color:var(--mut)}
 .step{grid-area:s;display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .step button{width:40px;height:40px;border:0;background:var(--card);font-size:20px}
 .step span{min-width:30px;text-align:center;font-weight:700}
@@ -320,7 +322,7 @@ function norm(r){const o=r.settings||{};if(o.d==null&&(o.dC!=null||o.dP!=null||o
   for(const df of DEF)if(!r.seen.includes(df[0])){r.seen.push(df[0]);if(!r.codes.some(k=>k.c===df[0])){const nk=defCodes().find(k=>k.c===df[0]);let ci=-1;r.codes.forEach((k,i)=>{if(k.cat===nk.cat&&k.sub===nk.sub)ci=i});r.codes.splice(ci>=0?ci+1:r.codes.length,0,nk)}}
   for(const k of r.codes){const df=DEF.find(x=>x[0]===k.c);if(df){k.d=df[1];k.cat=df[3];k.sub=df[4];k.addon=!!df[5];withRule(k)}else if(k.img&&!k.img.fl&&!k.img.us)k.img={fl:'77002',us:{add:'76942'}};if(k.bil==null)k.bil=true;if(k.m51==null)k.m51=!k.addon;k.cap=k.cap||1}
   syncGuid(r.codes);
-  for(const kk in r.days)for(const l of r.days[kk].items){const k=r.codes.find(x=>x.c===l.c);if(k&&((l.m==='50'&&!k.bil)||(l.m==='51'&&!k.m51)))l.m=''}r.days=r.days||{};for(const k in r.days){const d=r.days[k];d.items=Array.isArray(d.items)?d.items:[];delete d.type;d.note=d.note||''}return r}
+  for(const kk in r.days)for(const l of r.days[kk].items){const k=r.codes.find(x=>x.c===l.c);if(k&&((l.m==='50'&&!k.bil)||(l.m==='51'&&!k.m51)))l.m=''}r.days=r.days||{};for(const k in r.days){const d=r.days[k];d.items=Array.isArray(d.items)?d.items.flatMap(l=>{const n=Math.max(1,l.q|0);return Array.from({length:n},()=>({...l,q:1}))}):[];delete d.type;d.note=d.note||''}return r}
 function load(){try{const r=JSON.parse(localStorage.getItem(KEY)||'null');if(valid(r))return norm(r)}catch(e){}return fresh()}
 let S=load();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -351,7 +353,7 @@ function check(d,acted){
 function mutate(acted,fn,msg){snap();fn();const d=S.days[cur],err=d?check(d,acted):null;
   if(err){if(undo.day)S.days[cur]=undo.day;else delete S.days[cur];undo=null;renderDayAll();toast(err,false);return}
   commit();if(msg)toast(msg,true)}
-function addU(d,c,m=''){const k=codeOf(c),l=d.items.find(x=>x.c===c&&(x.m||'')===m);if(l)l.q++;else d.items.push({c,m,q:1,w:k.w,d:k.d})}
+function addU(d,c,m='',img){const k=codeOf(c),l={c,m,q:1,w:k.w,d:k.d};if(img)l.img=img;d.items.push(l);return l}
 const tierCount=k=>{const d=getDay(cur);return d?d.items.filter(l=>l.c===k.c||(k.img&&k.img.us&&l.c===k.img.us.swap)).reduce((a,l)=>a+l.q,0):0};
 function openImg(k){const o=k.img,fl=o.fl&&codeOf(o.fl),us=o.us&&codeOf(o.us.add||o.us.swap);
   $('#sh-t').textContent=`${k.c} · imaging?`;$('#sh-s').textContent=k.d+(o.flNote?'. '+o.flNote+'.':'');
@@ -360,7 +362,7 @@ function openImg(k){const o=k.img,fl=o.fl&&codeOf(o.fl),us=o.us&&codeOf(o.us.add
   $('#sheet').hidden=false;const b=$('#sh-o button');if(b)b.focus()}
 function closeSheet(){$('#sheet').hidden=true}
 function logImg(k,ch){const o=k.img,c=ch==='us'&&o.us.swap?o.us.swap:k.c,n=tierCount(k)+1;pop=k.c;
-  mutate(k.c,()=>{const d=getDay(cur,true);addU(d,c);if(ch==='fl')addU(d,o.fl);if(ch==='us'&&o.us.add)addU(d,o.us.add)},
+  mutate(k.c,()=>{const d=getDay(cur,true);addU(d,c,'',ch);if(ch==='fl')addU(d,o.fl);if(ch==='us'&&o.us.add)addU(d,o.us.add)},
   `${k.c} ×${n} today · ${ch==='none'?'no imaging':ch==='fl'?'+ '+o.fl:o.us.swap?'as '+o.us.swap:'+ '+o.us.add}`)}
 function canAdd(k){if(!k.req||!k.req.length)return true;const d=getDay(cur);if(!d)return false;return sidesOf(d,k.c)+1<=k.req.reduce((a,c)=>a+sidesOf(d,c),0)*k.cap}
 const unitW=l=>{const k=codeOf(l.c);return k?k.w:(l.w||0)};
@@ -417,17 +419,17 @@ function renderGrid(){
   $('#grid').innerHTML=html;pop=null;
 }
 const combosFor=(cat,sub)=>COMBOS.filter(c=>c.cat===cat&&c.sub===sub&&c.codes.every(codeOf));
-function imgNote(k,d){if(!k||!k.img)return false;const g=[k.img.fl,k.img.us&&k.img.us.add].filter(Boolean);return !g.some(x=>d.items.some(l=>l.c===x))}
+function imgNote(k,d,l){if(!k||!k.img||(l&&l.img))return false;const g=[k.img.fl,k.img.us&&k.img.us.add].filter(Boolean);return !g.some(x=>d.items.some(l=>l.c===x))}
 function imgChips(k,i){const o=k.img;return `<div class="imgc"><span>No imaging logged</span>${o.fl?`<button data-fix="${i}:fl">+ Fluoro</button>`:''}${o.us?`<button data-fix="${i}:us">+ Ultrasound</button>`:''}</div>`}
 function renderTally(){
   const d=getDay(cur),c=cf();
   if(!d||!d.items.length){$('#tally').innerHTML='<div class="empty">Nothing logged for this day yet.</div>';$('#cnt').textContent='';$('#note').value=d?d.note:'';return}
   const units=d.items.reduce((a,l)=>a+l.q,0);
-  $('#cnt').textContent=`${units} unit${units==1?'':'s'} · ${d.items.length} line${d.items.length==1?'':'s'}`;
+  $('#cnt').textContent=`${units} code${units==1?'':'s'}`;
   $('#tally').innerHTML=d.items.map((l,i)=>{const k=codeOf(l.c),w=lw(l),ad=k&&k.addon;
-    return `<div class="row"><div class="rc"><b>${esc(l.c)}</b><small>${esc(k?k.d:(l.d||'Removed code'))} · ${f2(unitW(l))} ea</small></div>
-    <div class="step"><button data-dec="${i}" aria-label="Remove one">−</button><span class="num">${l.q}</span><button data-inc="${i}" aria-label="Add one">+</button></div>
-    <div class="rv num"><b>${f2(w)}</b><small>${usd2(w*c)}</small></div>${imgNote(k,d)?imgChips(k,i):''}
+    return `<div class="row"><div class="rc"><b>${esc(l.c)}</b><small>${esc(k?k.d:(l.d||'Removed code'))}</small></div>
+    <button class="del" data-dec="${i}" aria-label="Remove ${esc(l.c)}">×</button>
+    <div class="rv num"><b>${f2(w)}</b><small>${usd2(w*c)}</small></div>${imgNote(k,d,l)?imgChips(k,i):''}${l.img&&k&&k.img?`<small class="itag">${l.img==='fl'?'Fluoro':l.img==='us'?'Ultrasound':'No imaging'}</small>`:''}
     ${(k&&(k.bil||k.m51))||l.m?`<div class="mods">${!k||k.bil||l.m==='50'?`<button class="lat${l.m==='50'?' on':''}" data-m="${i}:${l.m==='50'?'':'50'}" aria-pressed="${l.m==='50'}" title="Tap to switch">${l.m==='50'?'Bilateral ×1.5':'Unilateral'}</button>`:''}${!k||k.m51||l.m==='51'?`<button class="m51 ${l.m==='51'?'on':''}" data-m="${i}:${l.m==='51'?'':'51'}" aria-pressed="${l.m==='51'}">−51 ×0.5</button>`:''}</div>`:`<small class="nomod">${k&&k.req?'Add-on · no modifier':'No modifier'}</small>`}</div>`}).join('')
     +`<div class="ftot"><span>Day total</span><span class="num">${f2(dw(d))} wRVU · ${usd2(dw(d)*c)}</span></div>`;
   if(document.activeElement!==$('#note'))$('#note').value=d.note||'';
@@ -506,10 +508,10 @@ document.addEventListener('click',e=>{
   if(D.add&&codeOf(D.add).img){openImg(codeOf(D.add))}
   else if(D.pick){const[c,ch]=D.pick.split(':');closeSheet();logImg(codeOf(c),ch)}
   else if(D.shx){closeSheet()}
-  else if(D.fix){const[i,ch]=D.fix.split(':'),l=getDay(cur).items[+i],k=codeOf(l.c),o=k.img;pop=null;mutate(l.c,()=>{const d=getDay(cur);if(ch==='fl')addU(d,o.fl);else if(o.us.add)addU(d,o.us.add);else{addU(d,o.us.swap,l.m);l.q--;if(l.q<=0)d.items.splice(+i,1)}},ch==='fl'?`Added ${o.fl} fluoro`:o.us.add?`Added ${o.us.add} ultrasound`:`Changed one ${k.c} to ${o.us.swap} (ultrasound)`)}
-  else if(D.add){const k=codeOf(D.add),d0=getDay(cur),n=(d0?d0.items.filter(l=>l.c===D.add).reduce((a,l)=>a+l.q,0):0)+1;pop=D.add;mutate(D.add,()=>{const d=getDay(cur,true),l=d.items.find(x=>x.c===D.add&&!x.m);if(l)l.q++;else d.items.push({c:D.add,m:'',q:1,w:k.w,d:k.d})},`${D.add} ×${n} today · +${f2(k.w)} wRVU`)}
+  else if(D.fix){const[i,ch]=D.fix.split(':'),l=getDay(cur).items[+i],k=codeOf(l.c),o=k.img;pop=null;mutate(l.c,()=>{const d=getDay(cur);l.img=ch;if(ch==='fl')addU(d,o.fl);else if(o.us.add)addU(d,o.us.add);else{d.items.splice(+i,1,{c:o.us.swap,m:l.m,q:1,w:codeOf(o.us.swap).w,d:codeOf(o.us.swap).d,img:'us'})}},ch==='fl'?`Added ${o.fl} fluoro`:o.us.add?`Added ${o.us.add} ultrasound`:`Changed one ${k.c} to ${o.us.swap} (ultrasound)`)}
+  else if(D.add){const k=codeOf(D.add),d0=getDay(cur),n=(d0?d0.items.filter(l=>l.c===D.add).reduce((a,l)=>a+l.q,0):0)+1;pop=D.add;mutate(D.add,()=>{addU(getDay(cur,true),D.add)},`${D.add} ×${n} today · +${f2(k.w)} wRVU`)}
   else if(D.m!=null){const[i,v]=D.m.split(':'),l=getDay(cur).items[+i];if((l.m||'')!==v)mutate(l.c,()=>{l.m=v})}
-  else if(D.combo){const c=COMBOS.find(x=>x.id===D.combo);pop='combo:'+c.id;mutate(c.codes[0],()=>{const d=getDay(cur,true);for(const cc of c.codes){const k=codeOf(cc),l=d.items.find(x=>x.c===cc&&!x.m);if(l)l.q++;else d.items.push({c:cc,m:'',q:1,w:k.w,d:k.d})}},`+ ${c.name}: ${c.codes.join(' + ')}`)}
+  else if(D.combo){const c=COMBOS.find(x=>x.id===D.combo);pop='combo:'+c.id;mutate(c.codes[0],()=>{const d=getDay(cur,true);c.codes.forEach((cc,ix)=>addU(d,cc,'',ix===0?'fl':undefined))},`+ ${c.name}: ${c.codes.join(' + ')}`)}
   else if(D.inc!=null){const l=getDay(cur).items[+D.inc];mutate(l.c,()=>{l.q++})}
   else if(D.dec!=null){const d=getDay(cur),i=+D.dec,l=d.items[i];mutate(l.c,()=>{l.q--;if(l.q<=0)d.items.splice(i,1)},l.q<=1?`Removed ${l.c}`:null)}
   else if(D.cat){cat=D.cat;$('#q').value='';renderGrid()}
