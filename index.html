@@ -304,6 +304,9 @@ const sd=s=>pd(s).toLocaleDateString('en-US',{month:'short',day:'numeric'});
 let cur=today(),tab='day',cat=null,undo=null,openWk=null,tt=null;
 const arm={};
 const codeOf=c=>S.codes.find(x=>x.c===c);
+// Search expands abbreviations so "sacroiliac", "epidural", "medial branch" etc. find the short labels.
+const ABBR=[['SI','sacroiliac'],['ESI','epidural steroid injection'],['TFESI','transforaminal epidural'],['MBB','medial branch block'],['RFA','radiofrequency ablation neurotomy'],['SCS','spinal cord stimulator'],['US','ultrasound'],['MDM','medical decision making'],['ILESI','interlaminar epidural']];
+const srch=t=>{let x=' '+t+' ';for(const[a,f] of ABBR)if(new RegExp('\\b'+a+'\\b').test(t))x+=f+' ';return x.toLowerCase()+' '+({'64405':'occipital gon','64510':'stellate sgb','64520':'lumbar sympathetic lsb','20552':'tpi trigger','20553':'tpi trigger','27096':'sij arthrogram','64624':'genicular knee','64454':'genicular knee','20610':'knee hip shoulder','63650':'stim trial lead'}[t.split(' ')[0]]||'')};
 const sidesOf=(d,c)=>d.items.filter(l=>l.c===c).reduce((a,l)=>a+l.q*(l.m==='50'?2:1),0);
 const reqList=k=>k.req.length>=8&&EM.every(c=>k.req.includes(c))?'an office E/M visit':k.req.length>3?k.req.slice(0,3).join('/')+'…':k.req.join(' or ');
 function check(d,acted){
@@ -360,7 +363,7 @@ function renderGrid(){
   if(!cats.includes(cat))cat=cats[0]||'E/M';
   $('#chips').innerHTML=cats.map(c=>`<button data-cat="${esc(c)}" class="${c===cat?'on':''}">${esc(c)}</button>`).join('');
   const q=$('#q').value.trim().toLowerCase();
-  let list=q?S.codes.filter(k=>(k.c+' '+k.d).toLowerCase().includes(q)):cat==='Frequent'?fq.map(codeOf).filter(Boolean):S.codes.filter(k=>k.cat===cat);
+  let list=q?S.codes.filter(k=>srch(k.c+' '+k.d+' '+k.sub).includes(q)):cat==='Frequent'?fq.map(codeOf).filter(Boolean):S.codes.filter(k=>k.cat===cat);
   $('#chips').style.opacity=q?.4:1;
   const cbtn=c=>`<button class="k combo" data-combo="${c.id}"><b>${esc(c.name)}</b><i class="num">${f2(c.codes.reduce((a,x)=>a+codeOf(x).w,0))}</i><span>${esc(c.codes.join(' + '))} · ${esc(c.d)}</span></button>`;
   const btn=k=>`<button class="k${canAdd(k)?'':' dim'}" data-add="${esc(k.c)}"><b>${esc(k.c)}</b><i class="num">${f2(k.w)}</i><span>${esc(k.d)}</span></button>`;
