@@ -77,6 +77,8 @@ input[type=search],input[type=number],input[type=text],select,textarea{font-size
 .chips button.on{background:var(--g);border-color:var(--g);color:var(--lime)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px}
 .k{display:grid;grid-template-columns:1fr auto;text-align:left;gap:2px 8px;padding:10px 12px;min-height:64px;border:1px solid var(--line);border-radius:14px;background:var(--card);transition:transform .08s}
+.gh{grid-column:1/-1;font:600 13px Inter,sans-serif;color:var(--mut);padding:10px 2px 0;border-bottom:1px solid var(--line);padding-bottom:4px}
+.gh:first-child{padding-top:0}
 .k:active{transform:scale(.97);background:var(--accbg)}
 .k b{font:700 17px "Inter Tight",sans-serif}.k i{font-style:normal;font-weight:600;color:var(--acc);font-size:14px}
 .k span{grid-column:1/-1;font-size:12.5px;color:var(--mut);line-height:1.3}
@@ -179,6 +181,7 @@ textarea.io{min-height:90px;font-size:13px;font-family:ui-monospace,monospace;ma
     <input type="text" name="c" placeholder="Code (e.g. 22514)" required>
     <input type="number" name="w" inputmode="decimal" step="0.01" min="0" placeholder="wRVU" required>
     <input class="full" type="text" name="d" placeholder="Description" required>
+    <input type="text" name="sub" placeholder="Group (e.g. Lumbar/sacral)">
     <select name="cat"><option>Spine</option><option>RFA</option><option>Joint/Nerve</option><option>Neuromod</option><option>Guidance</option><option>E/M</option><option selected>Custom</option></select>
     <label class="chk"><input type="checkbox" name="a"> Add-on code</label>
     <button class="btn pri full" type="submit">Add code</button>
@@ -218,33 +221,36 @@ textarea.io{min-height:90px;font-size:13px;font-family:ui-monospace,monospace;ma
 <script>
 {
 const DEF=[
-['99202','New patient, straightforward MDM',0.93,'E/M'],['99203','New patient, low MDM',1.60,'E/M'],['99204','New patient, moderate MDM',2.60,'E/M'],['99205','New patient, high MDM',3.50,'E/M'],
-['99212','Established, straightforward MDM',0.70,'E/M'],['99213','Established, low MDM',1.30,'E/M'],['99214','Established, moderate MDM',1.92,'E/M'],['99215','Established, high MDM',2.80,'E/M'],
-['G2211','Visit complexity add-on',0.33,'E/M',1],['99417','Prolonged service, each 15 min',0.61,'E/M',1],
-['62321','Interlaminar ESI, cervical/thoracic, w/ imaging',1.90,'Spine'],['62323','Interlaminar ESI, lumbar/sacral, w/ imaging',1.76,'Spine'],['62322','Interlaminar ESI, lumbar/sacral, no imaging',1.51,'Spine'],
-['64479','TFESI cervical/thoracic, 1st level',2.23,'Spine'],['64480','TFESI cervical/thoracic, each add’l level',1.17,'Spine',1],
-['64483','TFESI lumbar/sacral, 1st level',1.85,'Spine'],['64484','TFESI lumbar/sacral, each add’l level',0.98,'Spine',1],
-['64490','Facet/MBB cervical/thoracic, 1st level',1.77,'Spine'],['64491','Facet/MBB cervical/thoracic, 2nd level',1.13,'Spine',1],['64492','Facet/MBB cervical/thoracic, 3rd+ level',1.13,'Spine',1],
-['64493','Facet/MBB lumbar/sacral, 1st level',1.48,'Spine'],['64494','Facet/MBB lumbar/sacral, 2nd level',0.98,'Spine',1],['64495','Facet/MBB lumbar/sacral, 3rd+ level',0.97,'Spine',1],
-['27096','SI joint injection w/ imaging',1.44,'Spine'],['64451','SI joint nerve block w/ imaging',1.48,'Spine'],
-['64633','RFA cervical/thoracic facet, 1st joint',3.24,'RFA'],['64634','RFA cervical/thoracic, each add’l joint',1.29,'RFA',1],
-['64635','RFA lumbar/sacral facet, 1st joint',3.24,'RFA'],['64636','RFA lumbar/sacral, each add’l joint',1.13,'RFA',1],
-['64625','RFA SI joint nerves w/ imaging',3.31,'RFA'],['64624','RFA genicular nerves w/ imaging',2.44,'RFA'],
-['64454','Genicular nerve block w/ imaging',1.48,'Joint/Nerve'],['20610','Major joint/bursa injection, no US',0.77,'Joint/Nerve'],['20611','Major joint/bursa injection w/ US',1.07,'Joint/Nerve'],
-['20605','Intermediate joint injection, no US',0.66,'Joint/Nerve'],['20552','Trigger points, 1–2 muscles',0.64,'Joint/Nerve'],['20553','Trigger points, 3+ muscles',0.73,'Joint/Nerve'],
-['64405','Greater occipital nerve block',0.92,'Joint/Nerve'],['64450','Other peripheral nerve block',0.73,'Joint/Nerve'],
-['64520','Lumbar/thoracic sympathetic block',1.32,'Joint/Nerve'],['64510','Stellate ganglion block',1.19,'Joint/Nerve'],
-['77003','Fluoro guidance (when separately billable)',0.59,'Guidance',1],['76942','Ultrasound needle guidance',0.65,'Guidance',1],
-['63650','SCS percutaneous lead (trial/implant)',6.97,'Neuromod']
+['99202','New, straightforward MDM',0.93,'E/M','New patient'],['99203','New, low MDM',1.60,'E/M','New patient'],['99204','New, moderate MDM',2.60,'E/M','New patient'],['99205','New, high MDM',3.50,'E/M','New patient'],
+['99212','Established, straightforward MDM',0.70,'E/M','Established patient'],['99213','Established, low MDM',1.30,'E/M','Established patient'],['99214','Established, moderate MDM',1.92,'E/M','Established patient'],['99215','Established, high MDM',2.80,'E/M','Established patient'],
+['G2211','Visit complexity add-on',0.33,'E/M','Add-ons',1],['99417','Prolonged service, each 15 min',0.61,'E/M','Add-ons',1],
+['62321','Interlaminar ESI, cervical/thoracic',1.90,'Spine','Cervical/thoracic'],
+['64479','TFESI cervical/thoracic, 1st level',2.23,'Spine','Cervical/thoracic'],['64480','TFESI cervical/thoracic, each add’l level',1.17,'Spine','Cervical/thoracic',1],
+['64490','Facet/MBB cervical/thoracic, 1st level',1.77,'Spine','Cervical/thoracic'],['64491','Facet/MBB cervical/thoracic, 2nd level',1.13,'Spine','Cervical/thoracic',1],['64492','Facet/MBB cervical/thoracic, 3rd+ level',1.13,'Spine','Cervical/thoracic',1],
+['62323','Interlaminar ESI, lumbar/sacral',1.76,'Spine','Lumbar/sacral'],
+['64483','TFESI lumbar/sacral, 1st level',1.85,'Spine','Lumbar/sacral'],['64484','TFESI lumbar/sacral, each add’l level',0.98,'Spine','Lumbar/sacral',1],
+['64493','Facet/MBB lumbar/sacral, 1st level',1.48,'Spine','Lumbar/sacral'],['64494','Facet/MBB lumbar/sacral, 2nd level',0.98,'Spine','Lumbar/sacral',1],['64495','Facet/MBB lumbar/sacral, 3rd+ level',0.97,'Spine','Lumbar/sacral',1],
+['27096','SI joint injection',1.44,'Spine','Sacroiliac'],['64451','SI joint nerve block',1.48,'Spine','Sacroiliac'],
+['64633','RFA cervical/thoracic facet, 1st joint',3.24,'RFA','Cervical/thoracic'],['64634','RFA cervical/thoracic, each add’l joint',1.29,'RFA','Cervical/thoracic',1],
+['64635','RFA lumbar/sacral facet, 1st joint',3.24,'RFA','Lumbar/sacral'],['64636','RFA lumbar/sacral, each add’l joint',1.13,'RFA','Lumbar/sacral',1],
+['64625','RFA SI joint nerves',3.31,'RFA','Sacroiliac'],['64624','RFA genicular nerves',2.44,'RFA','Knee'],
+['20610','Major joint/bursa, no US',0.77,'Joint/Nerve','Joint injections'],['20611','Major joint/bursa w/ US',1.07,'Joint/Nerve','Joint injections'],['20605','Intermediate joint, no US',0.66,'Joint/Nerve','Joint injections'],
+['64454','Genicular nerve block',1.48,'Joint/Nerve','Knee'],
+['20552','Trigger points, 1–2 muscles',0.64,'Joint/Nerve','Trigger points'],['20553','Trigger points, 3+ muscles',0.73,'Joint/Nerve','Trigger points'],
+['64405','Greater occipital nerve block',0.92,'Joint/Nerve','Peripheral nerves'],['64450','Other peripheral nerve block',0.73,'Joint/Nerve','Peripheral nerves'],
+['64510','Stellate ganglion block',1.19,'Joint/Nerve','Sympathetic'],['64520','Lumbar/thoracic sympathetic block',1.32,'Joint/Nerve','Sympathetic'],
+['77003','Fluoro guidance (when separately billable)',0.59,'Guidance','Imaging',1],['76942','Ultrasound needle guidance',0.65,'Guidance','Imaging',1],
+['63650','SCS percutaneous lead (trial/implant)',6.97,'Neuromod','Spinal cord stimulation']
 ];
 const KEY='wrvu-log-v1',MOD={'':1,'50':1.5,'51':0.5},CATS=['Frequent','E/M','Spine','RFA','Joint/Nerve','Guidance','Neuromod','Custom'];
-const defCodes=()=>DEF.map(([c,d,w,cat,a])=>({c,d,w,cat,addon:!!a}));
+const defCodes=()=>DEF.map(([c,d,w,cat,sub,a])=>({c,d,w,cat,sub,addon:!!a}));
+const DROPPED=['62322'];
 const defSet={cf:60,d:4,vac:5,cme:1,hol:6,base:0,wi:''};
-const fresh=()=>({v:1,settings:{...defSet},codes:defCodes(),days:{}});
+const fresh=()=>({v:1,cv:2,settings:{...defSet},codes:defCodes(),days:{}});
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function valid(r){return r&&r.v===1&&typeof r.days==='object'}
-function norm(r){const o=r.settings||{};if(o.d==null&&(o.dC!=null||o.dP!=null||o.dM!=null))o.d=(+o.dC||0)+(+o.dP||0)+(+o.dM||0);delete o.dC;delete o.dP;delete o.dM;r.settings={...defSet,...o};if(!Array.isArray(r.codes)||!r.codes.length)r.codes=defCodes();r.days=r.days||{};for(const k in r.days){const d=r.days[k];d.items=Array.isArray(d.items)?d.items:[];delete d.type;d.note=d.note||''}return r}
+function norm(r){const o=r.settings||{};if(o.d==null&&(o.dC!=null||o.dP!=null||o.dM!=null))o.d=(+o.dC||0)+(+o.dP||0)+(+o.dM||0);delete o.dC;delete o.dP;delete o.dM;r.settings={...defSet,...o};if(!Array.isArray(r.codes)||!r.codes.length)r.codes=defCodes();if((r.cv||1)<2){r.codes=r.codes.filter(k=>!DROPPED.includes(k.c));for(const k of r.codes){const df=DEF.find(x=>x[0]===k.c);if(df){k.sub=df[4];k.d=df[1]}}r.cv=2}for(const k of r.codes)k.sub=k.sub||'Other';r.days=r.days||{};for(const k in r.days){const d=r.days[k];d.items=Array.isArray(d.items)?d.items:[];delete d.type;d.note=d.note||''}return r}
 function load(){try{const r=JSON.parse(localStorage.getItem(KEY)||'null');if(valid(r))return norm(r)}catch(e){}return fresh()}
 let S=load();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -299,7 +305,12 @@ function renderGrid(){
   const q=$('#q').value.trim().toLowerCase();
   let list=q?S.codes.filter(k=>(k.c+' '+k.d).toLowerCase().includes(q)):cat==='Frequent'?fq.map(codeOf).filter(Boolean):S.codes.filter(k=>k.cat===cat);
   $('#chips').style.opacity=q?.4:1;
-  $('#grid').innerHTML=list.length?list.map(k=>`<button class="k" data-add="${esc(k.c)}"><b>${esc(k.c)}</b><i class="num">${f2(k.w)}</i><span>${esc(k.d)}</span></button>`).join(''):'<div class="empty" style="grid-column:1/-1">No matching codes. Add it under Codes.</div>';
+  const btn=k=>`<button class="k" data-add="${esc(k.c)}"><b>${esc(k.c)}</b><i class="num">${f2(k.w)}</i><span>${esc(k.d)}</span></button>`;
+  let html;
+  if(!list.length)html='<div class="empty" style="grid-column:1/-1">No matching codes. Add it under Codes.</div>';
+  else if(q||cat==='Frequent')html=list.map(btn).join('');
+  else{const subs=[...new Set(list.map(k=>k.sub))];html=subs.map(s=>`<div class="gh">${esc(s)}</div>`+list.filter(k=>k.sub===s).map(btn).join('')).join('')}
+  $('#grid').innerHTML=html;
 }
 function renderTally(){
   const d=getDay(cur),c=cf();
@@ -368,7 +379,7 @@ function renderCodes(){
   const q=$('#cq').value.trim().toLowerCase();
   const list=S.codes.filter(k=>!q||(k.c+' '+k.d+' '+k.cat).toLowerCase().includes(q));
   $('#ccount').textContent=S.codes.length+' codes';
-  $('#clist').innerHTML=list.map(k=>`<div class="cl"><div><b>${esc(k.c)}</b><small>${esc(k.d)} · ${esc(k.cat)}${k.addon?' · add-on':''}</small></div><input type="number" inputmode="decimal" step="0.01" min="0" value="${k.w}" data-w="${esc(k.c)}" aria-label="wRVU for ${esc(k.c)}"><button class="x" data-del="${esc(k.c)}" aria-label="Delete ${esc(k.c)}">×</button></div>`).join('')||'<div class="empty">No codes match.</div>';
+  $('#clist').innerHTML=list.map(k=>`<div class="cl"><div><b>${esc(k.c)}</b><small>${esc(k.d)} · ${esc(k.cat)} › ${esc(k.sub)}${k.addon?' · add-on':''}</small></div><input type="number" inputmode="decimal" step="0.01" min="0" value="${k.w}" data-w="${esc(k.c)}" aria-label="wRVU for ${esc(k.c)}"><button class="x" data-del="${esc(k.c)}" aria-label="Delete ${esc(k.c)}">×</button></div>`).join('')||'<div class="empty">No codes match.</div>';
 }
 
 function show(t){tab=t;for(const b of document.querySelectorAll('#nav button'))b.classList.toggle('on',b.dataset.tab===t);
@@ -408,14 +419,14 @@ $('#pform').oninput=e=>{const s=e.target.dataset.s;if(!s)return;S.settings[s]=e.
 $('#v-proj').addEventListener('input',e=>{if(e.target.id==='wi'){S.settings.wi=e.target.value;save();$('#wigap').innerHTML=wiText()}});
 $('#cq').oninput=renderCodes;
 $('#addc').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),c=String(f.get('c')).trim().toUpperCase();if(!c)return;
-  const k={c,d:String(f.get('d')).trim(),w:Math.max(0,num(f.get('w'))),cat:String(f.get('cat')),addon:!!f.get('a')};
+  const k={c,d:String(f.get('d')).trim(),w:Math.max(0,num(f.get('w'))),cat:String(f.get('cat')),sub:String(f.get('sub')||'').trim()||'Other',addon:!!f.get('a')};
   const i=S.codes.findIndex(x=>x.c===c);if(i>=0)S.codes[i]=k;else S.codes.push(k);save();e.target.reset();renderCodes();toast(`${c} ${i>=0?'updated':'added'}`,false)};
 $('#dcsv').onclick=()=>dl(`wrvu-log-${today()}.csv`,csv(),'text/csv');
 $('#djson').onclick=()=>dl(`wrvu-backup-${today()}.json`,JSON.stringify(S),'application/json');
 $('#cjson').onclick=()=>{const s=JSON.stringify(S);$('#io').value=s;try{navigator.clipboard.writeText(s).then(()=>toast('Backup copied',false),()=>{$('#io').select();toast('Text selected — copy it manually',false)})}catch(e){$('#io').select();toast('Text selected — copy it manually',false)}};
 $('#rjson').onclick=e=>{const v=$('#io').value.trim();if(!v){toast('Paste backup text first',false);return}confirm2('rj',e.target,'Restore pasted text',()=>restore(v))};
 $('#fin').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>restore(String(r.result));r.readAsText(f);e.target.value=''};
-$('#rcodes').onclick=e=>confirm2('rc',e.target,'Reset code values',()=>{const cust=S.codes.filter(k=>!DEF.some(d=>d[0]===k.c));S.codes=defCodes().concat(cust);save();renderCodes();renderHead();toast('Default values restored; custom codes kept',false)});
+$('#rcodes').onclick=e=>confirm2('rc',e.target,'Reset code values',()=>{const cust=S.codes.filter(k=>!DEF.some(d=>d[0]===k.c)&&!DROPPED.includes(k.c));S.codes=defCodes().concat(cust);save();renderCodes();renderHead();toast('Default values restored; custom codes kept',false)});
 $('#wipe').onclick=e=>confirm2('wp',e.target,'Erase all data',()=>{S=fresh();save();cat=null;show('day');renderHead();toast('All data erased',false)});
 
 renderHead();show('day');
