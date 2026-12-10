@@ -80,6 +80,15 @@ input[type=search],input[type=number],input[type=text],select,textarea{font-size
 .gh{grid-column:1/-1;font:600 13px Inter,sans-serif;color:var(--mut);padding:10px 2px 0;border-bottom:1px solid var(--line);padding-bottom:4px}
 .gh:first-child{padding-top:0}
 .k.dim{opacity:.45}
+.k{position:relative}
+.k.has{border-color:var(--acc);background:var(--accbg)}
+.k.has span{padding-right:38px}
+.k em.cnt{position:absolute;right:8px;bottom:8px;background:var(--g);color:var(--lime);font-style:normal;font-weight:700;font-size:13px;line-height:1;border-radius:99px;padding:4px 8px}
+@keyframes kpop{0%{transform:scale(1)}35%{transform:scale(1.05);box-shadow:0 0 0 5px color-mix(in srgb,var(--acc) 35%,transparent)}100%{transform:scale(1);box-shadow:0 0 0 0 transparent}}
+@keyframes cpop{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
+.k.pop{animation:kpop .4s ease-out}.k.pop em.cnt{animation:cpop .4s ease-out}
+@keyframes tbump{0%{transform:translateX(-50%) scale(1)}40%{transform:translateX(-50%) scale(1.06)}100%{transform:translateX(-50%) scale(1)}}
+.toast.show.bump{animation:tbump .3s ease-out}
 .k.combo{border-style:dashed;border-color:var(--acc)}
 :root{--imgc:light-dark(#b4532f,#ffab8f)}.imgn{display:block;color:var(--imgc);font-size:12.5px;margin-top:2px}
 .k:active{transform:scale(.97);background:var(--accbg)}
@@ -307,7 +316,7 @@ const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ds(d)};
 const wkOf=s=>{const d=pd(s);d.setDate(d.getDate()-((d.getDay()+6)%7));return ds(d)};
 const today=()=>ds(new Date());
 const sd=s=>pd(s).toLocaleDateString('en-US',{month:'short',day:'numeric'});
-let cur=today(),tab='day',cat=null,undo=null,openWk=null,tt=null;
+let pop=null,cur=today(),tab='day',cat=null,undo=null,openWk=null,tt=null;
 const arm={};
 const codeOf=c=>S.codes.find(x=>x.c===c);
 // Search expands abbreviations so "sacroiliac", "epidural", "medial branch" etc. find the short labels.
@@ -371,14 +380,15 @@ function renderGrid(){
   const q=$('#q').value.trim().toLowerCase();
   let list=q?S.codes.filter(k=>srch(k.c+' '+k.d+' '+k.sub).includes(q)):cat==='Frequent'?fq.map(codeOf).filter(Boolean):S.codes.filter(k=>k.cat===cat);
   $('#chips').style.opacity=q?.4:1;
-  const cbtn=c=>`<button class="k combo" data-combo="${c.id}"><b>${esc(c.name)}</b><i class="num">${f2(c.codes.reduce((a,x)=>a+codeOf(x).w,0))}</i><span>${esc(c.codes.join(' + '))} · ${esc(c.d)}</span></button>`;
-  const btn=k=>`<button class="k${canAdd(k)?'':' dim'}" data-add="${esc(k.c)}"><b>${esc(k.c)}</b><i class="num">${f2(k.w)}</i><span>${esc(k.d)}</span></button>`;
+  const dd=getDay(cur),cnt=c=>dd?dd.items.filter(l=>l.c===c).reduce((a,l)=>a+l.q,0):0,badge=n=>n?`<em class="cnt num">×${n}</em>`:'';
+  const cbtn=c=>`<button class="k combo${pop==='combo:'+c.id?' pop':''}" data-combo="${c.id}"><b>${esc(c.name)}</b><i class="num">${f2(c.codes.reduce((a,x)=>a+codeOf(x).w,0))}</i><span>${esc(c.codes.join(' + '))} · ${esc(c.d)}</span></button>`;
+  const btn=k=>{const n=cnt(k.c);return `<button class="k${canAdd(k)?'':' dim'}${n?' has':''}${pop===k.c?' pop':''}" data-add="${esc(k.c)}"><b>${esc(k.c)}</b><i class="num">${f2(k.w)}</i><span>${esc(k.d)}</span>${badge(n)}</button>`};
   let html;
   if(!list.length)html='<div class="empty" style="grid-column:1/-1">No matching codes. Add it under Codes.</div>';
   else if(q||cat==='Frequent')html=list.map(btn).join('');
   else{const subs=[...new Set(list.map(k=>k.sub))];html=subs.map(s=>`<div class="gh">${esc(s)}</div>`+combosFor(cat,s).map(cbtn).join('')+list.filter(k=>k.sub===s).map(btn).join('')).join('')}
   if(q){const cm=COMBOS.filter(c=>c.codes.every(codeOf)&&(c.name+' '+c.d+' '+c.codes.join(' ')).toLowerCase().includes(q));if(cm.length)html=cm.map(cbtn).join('')+(list.length?html:'')}
-  $('#grid').innerHTML=html;
+  $('#grid').innerHTML=html;pop=null;
 }
 const combosFor=(cat,sub)=>COMBOS.filter(c=>c.cat===cat&&c.sub===sub&&c.codes.every(codeOf));
 function imgNote(k,d){if(!k||!k.img)return '';const g=k.img.g||[];if(g.some(x=>d.items.some(l=>l.c===x)))return '';return k.img.t}
@@ -396,7 +406,7 @@ function renderTally(){
   if(document.activeElement!==$('#note'))$('#note').value=d.note||'';
 }
 function snap(){const d=getDay(cur);undo={date:cur,day:d?JSON.parse(JSON.stringify(d)):null}}
-function toast(msg,canUndo){$('#tmsg').textContent=msg;$('#tundo').hidden=!canUndo;$('#toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('show'),msg.length>50?6000:3500)}
+function toast(msg,canUndo){$('#tmsg').textContent=msg;$('#tundo').hidden=!canUndo;const T=$('#toast');T.classList.remove('bump');void T.offsetWidth;T.classList.add('show','bump');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('show'),msg.length>50?6000:3500)}
 function prune(){const d=S.days[cur];if(d&&!d.items.length&&!d.note)delete S.days[cur]}
 function commit(){prune();save();renderDayAll()}
 function renderDayAll(){renderHead();renderTally();if(tab==='day')renderGrid()}
@@ -466,9 +476,9 @@ function restore(text){try{const r=JSON.parse(text);if(!valid(r))throw 0;S=norm(
 
 document.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;const D=t.dataset;
-  if(D.add){const k=codeOf(D.add);mutate(D.add,()=>{const d=getDay(cur,true),l=d.items.find(x=>x.c===D.add&&!x.m);if(l)l.q++;else d.items.push({c:D.add,m:'',q:1,w:k.w,d:k.d})},`+1 ${D.add} · ${f2(k.w)} wRVU`+(k.img?`. ${k.img.t}`:''))}
+  if(D.add){const k=codeOf(D.add),d0=getDay(cur),n=(d0?d0.items.filter(l=>l.c===D.add).reduce((a,l)=>a+l.q,0):0)+1;pop=D.add;mutate(D.add,()=>{const d=getDay(cur,true),l=d.items.find(x=>x.c===D.add&&!x.m);if(l)l.q++;else d.items.push({c:D.add,m:'',q:1,w:k.w,d:k.d})},`${D.add} ×${n} today · +${f2(k.w)} wRVU`+(k.img&&n===1?`. ${k.img.t}`:''))}
   else if(D.m!=null){const[i,v]=D.m.split(':'),l=getDay(cur).items[+i];if((l.m||'')!==v)mutate(l.c,()=>{l.m=v})}
-  else if(D.combo){const c=COMBOS.find(x=>x.id===D.combo);mutate(c.codes[0],()=>{const d=getDay(cur,true);for(const cc of c.codes){const k=codeOf(cc),l=d.items.find(x=>x.c===cc&&!x.m);if(l)l.q++;else d.items.push({c:cc,m:'',q:1,w:k.w,d:k.d})}},`+ ${c.name}: ${c.codes.join(' + ')}`)}
+  else if(D.combo){const c=COMBOS.find(x=>x.id===D.combo);pop='combo:'+c.id;mutate(c.codes[0],()=>{const d=getDay(cur,true);for(const cc of c.codes){const k=codeOf(cc),l=d.items.find(x=>x.c===cc&&!x.m);if(l)l.q++;else d.items.push({c:cc,m:'',q:1,w:k.w,d:k.d})}},`+ ${c.name}: ${c.codes.join(' + ')}`)}
   else if(D.inc!=null){const l=getDay(cur).items[+D.inc];mutate(l.c,()=>{l.q++})}
   else if(D.dec!=null){const d=getDay(cur),i=+D.dec,l=d.items[i];mutate(l.c,()=>{l.q--;if(l.q<=0)d.items.splice(i,1)},l.q<=1?`Removed ${l.c}`:null)}
   else if(D.cat){cat=D.cat;$('#q').value='';renderGrid()}
