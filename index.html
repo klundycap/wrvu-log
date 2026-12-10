@@ -322,7 +322,7 @@ function check(d,acted){
   for(const k of S.codes){if(!k.req||!k.req.length)continue;const need=sidesOf(d,k.c);if(!need)continue;
     const have=k.req.reduce((a,c)=>a+sidesOf(d,c),0);
     if(need>have*k.cap){
-      if(acted&&acted!==k.c)return `Reduce ${k.c} first — it depends on ${reqList(k)}`;
+      if(acted&&acted!==k.c)return `Change ${k.c} first (fewer units or unilateral) — it depends on ${reqList(k)}`;
       return have?`${k.c}: max ${k.cap} per ${reqList(k)} side (${have} side${have==1?'':'s'} logged)`:`${k.c} needs ${reqList(k)} logged first`}}
   return null}
 function mutate(acted,fn,msg){snap();fn();const d=S.days[cur],err=d?check(d,acted):null;
