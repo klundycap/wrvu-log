@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>wRVU log</title>
+<meta name="claude:search" content="A phone-friendly wRVU logger and compensation calculator for clinic days and interventional pain procedure days. Tap CPT codes to tally work RVUs per code and per day, convert them to dollars at a chosen rate per wRVU, and project annual compensation from weekly pace. Deep green header with large live totals, bottom tab bar; installable as a home-screen web app, like a productivity tracker.">
+<meta name="theme-color" content="#00463c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="wRVU">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical and quick — a tool used between patients, numbers first
+   IDEA: a transit departure board: the day's tally is the board, codes are the stops
+   PICTURE: the live day total, huge, on the green band; the tally list is the working object
+   COLOUR and TYPE: deep green #00463c band, lime-white figures, coral for removal; Inter Tight + Inter
+   LAYOUT: green header with totals, scrolling body, fixed bottom tab bar; one column, two above 900px */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07110e);--ink:light-dark(#0e1f1a,#e6efe9);--mut:light-dark(#5a6b65,#93a69e);--line:light-dark(#e1e8e4,#1c2c27);--card:light-dark(#f3f7f5,#0e1b17);--g:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--acc:light-dark(#007a63,#7fd6b4);--accbg:light-dark(#e3f3ec,#123129)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,.big{font-family:"Inter Tight",Inter,system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.mut{color:var(--mut)}.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hd{background:var(--g);color:var(--lime);padding:calc(env(safe-area-inset-top) + 10px) max(16px,env(safe-area-inset-right)) 18px max(16px,env(safe-area-inset-left))}
+.hd .in{max-width:1100px;margin:auto}
+.dnav{display:flex;align-items:center;gap:6px}
+.dnav button{width:44px;height:44px;border:0;border-radius:12px;background:#ffffff1a;color:var(--lime);font-size:20px}
+.dl{position:relative;flex:1;text-align:center;font-weight:600;font-size:17px;padding:8px;border-radius:12px}
+.dl input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
+.seg{display:flex;gap:4px;background:#00000033;border-radius:12px;padding:4px;margin-top:12px}
+.seg button{flex:1;min-height:40px;border:0;border-radius:9px;background:none;color:#e6f5c8cc;font-weight:600;font-size:15px}
+.seg button.on{background:var(--lime);color:var(--g)}
+.tot{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:16px;flex-wrap:wrap}
+.big{font-size:clamp(56px,17vw,88px);font-weight:700;line-height:.95;letter-spacing:-.02em}
+.big small{font-size:18px;font-weight:600;letter-spacing:0;margin-left:6px;opacity:.75}
+.usd{font-size:26px;font-weight:600;font-family:"Inter Tight",sans-serif}
+.sub{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;margin-top:16px;border-top:1px solid #e6f5c833;padding-top:10px;font-size:14px}
+.sub b{display:block;font-size:16px;color:#fff}
+.sub span{opacity:.75}
+</style>
+<header class="hd"><div class="in">
+  <div class="dnav">
+    <button id="prev" aria-label="Previous day">‹</button>
+    <div class="dl"><span id="dlab"></span><input type="date" id="dpick" aria-label="Pick date"></div>
+    <button id="next" aria-label="Next day">›</button>
+  </div>
+  <div class="seg" id="dtype">
+    <button data-type="clinic">Clinic</button><button data-type="procedure">Procedure</button><button data-type="mixed">Mixed</button>
+  </div>
+  <div class="tot">
+    <div class="big num"><span id="tw">0.00</span><small>wRVU</small></div>
+    <div class="usd num" id="td">$0.00</div>
+  </div>
+  <div class="sub">
+    <div><span>This week</span><b class="num" id="wk">—</b></div>
+    <div><span>Annual pace</span><b class="num" id="pace">—</b></div>
+  </div>
+</div></header>
+
+<style>
+main{max-width:1100px;margin:auto;padding:16px max(16px,env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+section[hidden]{display:none}
+h2{font-size:22px;margin:22px 0 10px;line-height:1.15;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+h2 small{font:500 14px Inter,sans-serif;color:var(--mut)}
+input[type=search],input[type=number],input[type=text],select,textarea{font-size:16px;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 12px;min-height:44px;width:100%}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
+.chips button{flex:none;min-height:36px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--bg);font-size:14px;font-weight:600}
+.chips button.on{background:var(--g);border-color:var(--g);color:var(--lime)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px}
+.k{display:grid;grid-template-columns:1fr auto;text-align:left;gap:2px 8px;padding:10px 12px;min-height:64px;border:1px solid var(--line);border-radius:14px;background:var(--card);transition:transform .08s}
+.k:active{transform:scale(.97);background:var(--accbg)}
+.k b{font:700 17px "Inter Tight",sans-serif}.k i{font-style:normal;font-weight:600;color:var(--acc);font-size:14px}
+.k span{grid-column:1/-1;font-size:12.5px;color:var(--mut);line-height:1.3}
+.empty{padding:22px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:14px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"c s v" "m m m";gap:8px 10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.rc{grid-area:c}.rc b{font:700 17px "Inter Tight",sans-serif}.rc small{display:block;color:var(--mut);font-size:13px;line-height:1.3}
+.row select{grid-area:m;min-height:38px;padding:6px 10px;font-size:14px;width:auto;justify-self:start}
+.step{grid-area:s;display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.step button{width:40px;height:40px;border:0;background:var(--card);font-size:20px}
+.step span{min-width:30px;text-align:center;font-weight:700}
+.rv{grid-area:v;text-align:right;min-width:72px}.rv b{display:block;font-size:17px}.rv small{color:var(--mut);font-size:13px}
+.ftot{display:flex;justify-content:space-between;padding:14px 0;font-weight:700;font-size:17px}
+.note{display:block;margin-top:16px;font-size:14px;color:var(--mut)}.note textarea{margin-top:6px;min-height:70px;color:var(--ink)}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.btn.pri{background:var(--g);color:var(--lime);border-color:var(--g)}
+.btn.warn{color:var(--coral);border-color:color-mix(in srgb,var(--coral) 45%,transparent)}
+.bar-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+@media(min-width:900px){#v-day{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start}#v-day[hidden]{display:none}}
+</style>
+<main>
+<section id="v-day">
+  <div>
+    <h2>Add codes <small>tap to add one unit</small></h2>
+    <input type="search" id="q" placeholder="Search code or description" autocomplete="off">
+    <div class="chips" id="chips"></div>
+    <div class="grid" id="grid"></div>
+  </div>
+  <div>
+    <h2>Tally <small id="cnt"></small></h2>
+    <div id="tally"></div>
+    <label class="note">Day note<textarea id="note" placeholder="Cancellations, add-ons, session length…"></textarea></label>
+    <div class="bar-row"><button class="btn warn" id="clr">Clear this day</button></div>
+  </div>
+</section>
+
+<style>
+.wr{border-bottom:1px solid var(--line)}
+.wh{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;padding:12px 0;border:0;background:none;text-align:left}
+.wh .lb{font-weight:600;font-size:14px}
+.trk{height:22px;background:var(--card);border-radius:6px;overflow:hidden}.trk i{display:block;height:100%;background:var(--g);border-radius:6px}
+:root{--barc:light-dark(#00463c,#3fae8c)}.trk i{background:var(--barc)}
+.wh .v{text-align:right;font-weight:700}.wh .v small{display:block;font-weight:500;color:var(--mut);font-size:12.5px}
+.wd{padding:0 0 14px}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.kv div{background:var(--card);border-radius:12px;padding:10px}.kv span{display:block;font-size:12.5px;color:var(--mut)}.kv b{font-size:16px}
+.dlist{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.dlist button{min-height:40px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:4px 10px;font-size:13.5px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--mut);font-size:12.5px}
+</style>
+<section id="v-weeks" hidden>
+  <h2>Weekly totals</h2>
+  <p class="mut" style="margin:0 0 8px;font-size:14px">Weeks run Monday to Sunday. Pace is that week's wRVU per logged day × your annual clinical days (set under Projection) × your $/wRVU.</p>
+  <div id="wlist"></div>
+</section>
+
+<style>
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.form label{font-size:13.5px;color:var(--mut);font-weight:500}.form label input{margin-top:4px;color:var(--ink)}
+.form .full{grid-column:1/-1}
+.res{background:var(--g);color:var(--lime);border-radius:18px;padding:18px;margin-top:6px}
+.res .big{font-size:clamp(44px,13vw,64px)}
+.res .sub{grid-template-columns:repeat(3,minmax(0,1fr))}
+.gap{margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--card);font-size:15px}
+.gap b{color:var(--acc)}.gap.short b{color:var(--coral)}
+@media(min-width:900px){#v-proj{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}#v-proj[hidden]{display:none}}
+</style>
+<section id="v-proj" hidden>
+  <div>
+    <h2>Assumptions</h2>
+    <div class="form" id="pform">
+      <label class="full">Conversion rate ($ per wRVU)<input type="number" inputmode="decimal" step="0.01" min="0" data-s="cf"></label>
+      <label>Clinic days / week<input type="number" inputmode="decimal" step="0.5" min="0" data-s="dC"></label>
+      <label>Procedure days / week<input type="number" inputmode="decimal" step="0.5" min="0" data-s="dP"></label>
+      <label>Mixed days / week<input type="number" inputmode="decimal" step="0.5" min="0" data-s="dM"></label>
+      <label>Vacation weeks<input type="number" inputmode="decimal" step="0.5" min="0" data-s="vac"></label>
+      <label>CME weeks<input type="number" inputmode="decimal" step="0.5" min="0" data-s="cme"></label>
+      <label>Holidays (days)<input type="number" inputmode="decimal" step="1" min="0" data-s="hol"></label>
+      <label class="full">Guarantee / base salary ($, optional)<input type="number" inputmode="decimal" step="1000" min="0" data-s="base"></label>
+    </div>
+  </div>
+  <div id="pout"></div>
+</section>
+
+<style>
+.cl{display:grid;grid-template-columns:minmax(0,1fr) 92px 44px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.cl b{font:700 16px "Inter Tight",sans-serif}.cl small{display:block;color:var(--mut);font-size:12.5px;line-height:1.3}
+.cl input{min-height:40px;text-align:right;padding:6px 8px}
+.x{width:40px;height:40px;border:0;border-radius:10px;background:none;color:var(--coral);font-size:20px}
+.addc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.addc .full{grid-column:1/-1}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px}.chk input{width:22px;height:22px}
+textarea.io{min-height:90px;font-size:13px;font-family:ui-monospace,monospace;margin-top:8px}
+.fine{font-size:13.5px;color:var(--mut)}
+</style>
+<section id="v-codes" hidden>
+  <h2>Code library <small id="ccount"></small></h2>
+  <p class="fine">Defaults are CY2026 Medicare work RVUs. Non-time-based procedure codes include CMS's −2.5% efficiency adjustment; E/M codes do not. Edit any value to match the RVU year in your contract — changes apply to every logged day. Modifier −50 credits 150%, −51 credits 50%; add-on codes are exempt from −51.</p>
+  <input type="search" id="cq" placeholder="Filter codes" autocomplete="off">
+  <div id="clist"></div>
+  <h2>Add a custom code</h2>
+  <form class="addc" id="addc">
+    <input type="text" name="c" placeholder="Code (e.g. 22514)" required>
+    <input type="number" name="w" inputmode="decimal" step="0.01" min="0" placeholder="wRVU" required>
+    <input class="full" type="text" name="d" placeholder="Description" required>
+    <select name="cat"><option>Spine</option><option>RFA</option><option>Joint/Nerve</option><option>Neuromod</option><option>Guidance</option><option>E/M</option><option selected>Custom</option></select>
+    <label class="chk"><input type="checkbox" name="a"> Add-on code</label>
+    <button class="btn pri full" type="submit">Add code</button>
+  </form>
+  <h2>Backup</h2>
+  <p class="fine">Data lives on this device only. Export now and then; restore on a new phone from a backup file or pasted text.</p>
+  <div class="bar-row">
+    <button class="btn" id="dcsv">Download CSV</button><button class="btn" id="djson">Download backup</button><button class="btn" id="cjson">Copy backup</button>
+  </div>
+  <textarea class="io" id="io" placeholder="Paste backup text here to restore"></textarea>
+  <div class="bar-row">
+    <label class="btn" style="display:inline-flex;align-items:center">Choose backup file<input type="file" id="fin" accept=".json,application/json" hidden></label>
+    <button class="btn" id="rjson">Restore pasted text</button>
+  </div>
+  <h2>Reset</h2>
+  <div class="bar-row"><button class="btn warn" id="rcodes">Reset code values</button><button class="btn warn" id="wipe">Erase all data</button></div>
+</section>
+</main>
+
+<style>
+.nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:light-dark(#ffffffee,#07110eee);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+.nav button{min-height:56px;border:0;background:none;font-size:13px;font-weight:600;color:var(--mut);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.nav svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav button.on{color:var(--acc)}
+.toast{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;font-size:14.5px;transition:.2s;z-index:6;max-width:calc(100% - 32px)}
+.toast.show{opacity:1;transform:translateX(-50%);pointer-events:auto}
+.toast button{border:0;background:none;color:light-dark(#7fd6b4,#00463c);font-weight:700;min-height:36px;padding:0 10px}
+</style>
+<nav class="nav" id="nav">
+  <button data-tab="day" class="on"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>Day</button>
+  <button data-tab="weeks"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>Weeks</button>
+  <button data-tab="proj"><svg viewBox="0 0 24 24"><path d="M4 18l6-6 4 4 6-8"/><path d="M15 8h5v5"/></svg>Projection</button>
+  <button data-tab="codes"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Codes</button>
+</nav>
+<div class="toast" id="toast"><span id="tmsg"></span><button id="tundo">Undo</button></div>
+
+<script>
+{
+const DEF=[
+['99202','New patient, straightforward MDM',0.93,'E/M'],['99203','New patient, low MDM',1.60,'E/M'],['99204','New patient, moderate MDM',2.60,'E/M'],['99205','New patient, high MDM',3.50,'E/M'],
+['99212','Established, straightforward MDM',0.70,'E/M'],['99213','Established, low MDM',1.30,'E/M'],['99214','Established, moderate MDM',1.92,'E/M'],['99215','Established, high MDM',2.80,'E/M'],
+['G2211','Visit complexity add-on',0.33,'E/M',1],['99417','Prolonged service, each 15 min',0.61,'E/M',1],
+['62321','Interlaminar ESI, cervical/thoracic, w/ imaging',1.90,'Spine'],['62323','Interlaminar ESI, lumbar/sacral, w/ imaging',1.76,'Spine'],['62322','Interlaminar ESI, lumbar/sacral, no imaging',1.51,'Spine'],
+['64479','TFESI cervical/thoracic, 1st level',2.23,'Spine'],['64480','TFESI cervical/thoracic, each add’l level',1.17,'Spine',1],
+['64483','TFESI lumbar/sacral, 1st level',1.85,'Spine'],['64484','TFESI lumbar/sacral, each add’l level',0.98,'Spine',1],
+['64490','Facet/MBB cervical/thoracic, 1st level',1.77,'Spine'],['64491','Facet/MBB cervical/thoracic, 2nd level',1.13,'Spine',1],['64492','Facet/MBB cervical/thoracic, 3rd+ level',1.13,'Spine',1],
+['64493','Facet/MBB lumbar/sacral, 1st level',1.48,'Spine'],['64494','Facet/MBB lumbar/sacral, 2nd level',0.98,'Spine',1],['64495','Facet/MBB lumbar/sacral, 3rd+ level',0.97,'Spine',1],
+['27096','SI joint injection w/ imaging',1.44,'Spine'],['64451','SI joint nerve block w/ imaging',1.48,'Spine'],
+['64633','RFA cervical/thoracic facet, 1st joint',3.24,'RFA'],['64634','RFA cervical/thoracic, each add’l joint',1.29,'RFA',1],
+['64635','RFA lumbar/sacral facet, 1st joint',3.24,'RFA'],['64636','RFA lumbar/sacral, each add’l joint',1.13,'RFA',1],
+['64625','RFA SI joint nerves w/ imaging',3.31,'RFA'],['64624','RFA genicular nerves w/ imaging',2.44,'RFA'],
+['64454','Genicular nerve block w/ imaging',1.48,'Joint/Nerve'],['20610','Major joint/bursa injection, no US',0.77,'Joint/Nerve'],['20611','Major joint/bursa injection w/ US',1.07,'Joint/Nerve'],
+['20605','Intermediate joint injection, no US',0.66,'Joint/Nerve'],['20552','Trigger points, 1–2 muscles',0.64,'Joint/Nerve'],['20553','Trigger points, 3+ muscles',0.73,'Joint/Nerve'],
+['64405','Greater occipital nerve block',0.92,'Joint/Nerve'],['64450','Other peripheral nerve block',0.73,'Joint/Nerve'],
+['64520','Lumbar/thoracic sympathetic block',1.32,'Joint/Nerve'],['64510','Stellate ganglion block',1.19,'Joint/Nerve'],
+['77003','Fluoro guidance (when separately billable)',0.59,'Guidance',1],['76942','Ultrasound needle guidance',0.65,'Guidance',1],
+['63650','SCS percutaneous lead (trial/implant)',6.97,'Neuromod']
+];
+const KEY='wrvu-log-v1',MOD={'':1,'50':1.5,'51':0.5},CATS=['Frequent','E/M','Spine','RFA','Joint/Nerve','Guidance','Neuromod','Custom'];
+const defCodes=()=>DEF.map(([c,d,w,cat,a])=>({c,d,w,cat,addon:!!a}));
+const defSet={cf:60,dC:2,dP:2,dM:0,vac:5,cme:1,hol:6,base:0,wi:''};
+const fresh=()=>({v:1,settings:{...defSet},codes:defCodes(),days:{}});
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function valid(r){return r&&r.v===1&&typeof r.days==='object'}
+function norm(r){r.settings={...defSet,...(r.settings||{})};if(!Array.isArray(r.codes)||!r.codes.length)r.codes=defCodes();r.days=r.days||{};for(const k in r.days){const d=r.days[k];d.items=Array.isArray(d.items)?d.items:[];d.type=d.type||'clinic';d.note=d.note||''}return r}
+function load(){try{const r=JSON.parse(localStorage.getItem(KEY)||'null');if(valid(r))return norm(r)}catch(e){}return fresh()}
+let S=load();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const ds=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ds(d)};
+const wkOf=s=>{const d=pd(s);d.setDate(d.getDate()-((d.getDay()+6)%7));return ds(d)};
+const today=()=>ds(new Date());
+const sd=s=>pd(s).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+let cur=today(),tab='day',cat=null,undo=null,openWk=null,tt=null;
+const arm={};
+const codeOf=c=>S.codes.find(x=>x.c===c);
+const unitW=l=>{const k=codeOf(l.c);return k?k.w:(l.w||0)};
+const lw=l=>unitW(l)*(MOD[l.m||'']??1)*l.q;
+const dw=d=>d?d.items.reduce((a,l)=>a+lw(l),0):0;
+const f2=x=>(Math.round(x*100)/100).toFixed(2);
+const usd=x=>(x<0?'−$':'$')+Math.round(Math.abs(x)).toLocaleString('en-US');
+const usd2=x=>'$'+x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
+const getDay=(s,make)=>{let d=S.days[s];if(!d&&make)d=S.days[s]={type:defType(s),items:[],note:''};return d};
+function defType(s){const p=S.days[addD(s,-7)];return p?p.type:'clinic'}
+const logged=()=>Object.entries(S.days).filter(([,d])=>d.items.length);
+const cf=()=>num(S.settings.cf);
+
+function stats(){
+  const L=logged(),by={clinic:[],procedure:[],mixed:[]};let tot=0;
+  for(const[,d] of L){const w=dw(d);tot+=w;(by[d.type]||by.clinic).push(w)}
+  const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+  const all=L.length?tot/L.length:0,st=S.settings;
+  const a={clinic:avg(by.clinic),procedure:avg(by.procedure),mixed:avg(by.mixed)};
+  const dC=num(st.dC),dP=num(st.dP),dM=num(st.dM),dpw=dC+dP+dM;
+  const weeksW=Math.max(0,52-num(st.vac)-num(st.cme));
+  const annDays=Math.max(0,weeksW*dpw-num(st.hol));
+  const wkW=dC*(a.clinic??all)+dP*(a.procedure??all)+dM*(a.mixed??all);
+  const perDay=dpw?wkW/dpw:0,annW=perDay*annDays;
+  return{n:L.length,tot,all,a,cnt:{clinic:by.clinic.length,procedure:by.procedure.length,mixed:by.mixed.length},dpw,weeksW,annDays,wkW,perDay,annW,comp:annW*cf()};
+}
+
+function renderHead(){
+  const d=getDay(cur),w=dw(d),t=d?d.type:defType(cur);
+  const isT=cur===today();
+  $('#dlab').textContent=pd(cur).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+(isT?' · Today':'');
+  $('#dpick').value=cur;
+  for(const b of document.querySelectorAll('#dtype button'))b.classList.toggle('on',b.dataset.type===t);
+  $('#tw').textContent=f2(w);$('#td').textContent=usd2(w*cf());
+  const ws=wkOf(cur);let ww=0,wd=0;
+  for(let i=0;i<7;i++){const x=S.days[addD(ws,i)];if(x&&x.items.length){ww+=dw(x);wd++}}
+  $('#wk').textContent=wd?`${f2(ww)} · ${usd(ww*cf())}`:'—';
+  const st=stats();$('#pace').textContent=st.n?usd(st.comp):'—';
+}
+
+function freq(){const m={};for(const[,d] of logged())for(const l of d.items)m[l.c]=(m[l.c]||0)+l.q;return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,12).map(e=>e[0])}
+function renderGrid(){
+  const fq=freq(),t=(getDay(cur)||{type:defType(cur)}).type;
+  if(!cat)cat=fq.length>=4?'Frequent':(t==='clinic'?'E/M':'Spine');
+  const cats=CATS.filter(c=>c==='Frequent'?fq.length:S.codes.some(k=>k.cat===c));
+  if(!cats.includes(cat))cat=cats[0]||'E/M';
+  $('#chips').innerHTML=cats.map(c=>`<button data-cat="${esc(c)}" class="${c===cat?'on':''}">${esc(c)}</button>`).join('');
+  const q=$('#q').value.trim().toLowerCase();
+  let list=q?S.codes.filter(k=>(k.c+' '+k.d).toLowerCase().includes(q)):cat==='Frequent'?fq.map(codeOf).filter(Boolean):S.codes.filter(k=>k.cat===cat);
+  $('#chips').style.opacity=q?.4:1;
+  $('#grid').innerHTML=list.length?list.map(k=>`<button class="k" data-add="${esc(k.c)}"><b>${esc(k.c)}</b><i class="num">${f2(k.w)}</i><span>${esc(k.d)}</span></button>`).join(''):'<div class="empty" style="grid-column:1/-1">No matching codes. Add it under Codes.</div>';
+}
+function renderTally(){
+  const d=getDay(cur),c=cf();
+  if(!d||!d.items.length){$('#tally').innerHTML='<div class="empty">Nothing logged for this day yet.</div>';$('#cnt').textContent='';$('#note').value=d?d.note:'';return}
+  const units=d.items.reduce((a,l)=>a+l.q,0);
+  $('#cnt').textContent=`${units} unit${units==1?'':'s'} · ${d.items.length} line${d.items.length==1?'':'s'}`;
+  $('#tally').innerHTML=d.items.map((l,i)=>{const k=codeOf(l.c),w=lw(l),ad=k&&k.addon;
+    return `<div class="row"><div class="rc"><b>${esc(l.c)}</b><small>${esc(k?k.d:(l.d||'Removed code'))} · ${f2(unitW(l))} ea</small></div>
+    <div class="step"><button data-dec="${i}" aria-label="Remove one">−</button><span class="num">${l.q}</span><button data-inc="${i}" aria-label="Add one">+</button></div>
+    <div class="rv num"><b>${f2(w)}</b><small>${usd2(w*c)}</small></div>
+    <select data-mod="${i}" aria-label="Modifier"><option value="" ${!l.m?'selected':''}>No modifier ×1</option><option value="50" ${l.m==='50'?'selected':''}>−50 bilateral ×1.5</option>${ad?'':`<option value="51" ${l.m==='51'?'selected':''}>−51 multiple ×0.5</option>`}</select></div>`}).join('')
+    +`<div class="ftot"><span>Day total</span><span class="num">${f2(dw(d))} wRVU · ${usd2(dw(d)*c)}</span></div>`;
+  if(document.activeElement!==$('#note'))$('#note').value=d.note||'';
+}
+function snap(){const d=getDay(cur);undo={date:cur,day:d?JSON.parse(JSON.stringify(d)):null}}
+function toast(msg,canUndo){$('#tmsg').textContent=msg;$('#tundo').hidden=!canUndo;$('#toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('show'),3500)}
+function prune(){const d=S.days[cur];if(d&&!d.items.length&&!d.note)delete S.days[cur]}
+function commit(){prune();save();renderDayAll()}
+function renderDayAll(){renderHead();renderTally();if(tab==='day')renderGrid()}
+
+function renderWeeks(){
+  const m={};for(const[k,d] of logged()){const w=wkOf(k);(m[w]=m[w]||[]).push([k,d])}
+  const ks=Object.keys(m).sort().reverse();
+  if(!ks.length){$('#wlist').innerHTML='<div class="empty">Log a day to see weekly totals.</div>';return}
+  const st=stats(),c=cf();
+  const rows=ks.map(w=>{const ds_=m[w].sort((a,b)=>a[0]<b[0]?-1:1),tot=ds_.reduce((a,[,d])=>a+dw(d),0);return{w,ds:ds_,tot,pace:tot/ds_.length*st.annDays*c}});
+  const mx=Math.max(...rows.map(r=>r.tot))||1;
+  $('#wlist').innerHTML=rows.map(r=>{const open=openWk===r.w;let det='';
+    if(open){const pc={};for(const[,d] of r.ds)for(const l of d.items){const p=pc[l.c]||(pc[l.c]={q:0,w:0});p.q+=l.q;p.w+=lw(l)}
+      const pr=Object.entries(pc).sort((a,b)=>b[1].w-a[1].w);
+      det=`<div class="wd"><div class="kv"><div><span>Dollars</span><b class="num">${usd(r.tot*c)}</b></div><div><span>Per day</span><b class="num">${f2(r.tot/r.ds.length)}</b></div><div><span>Annual pace</span><b class="num">${usd(r.pace)}</b></div></div>
+      <div class="dlist">${r.ds.map(([k,d])=>`<button data-go="${k}">${pd(k).toLocaleDateString('en-US',{weekday:'short'})} ${sd(k)} · ${d.type[0].toUpperCase()} · <b class="num">${f2(dw(d))}</b></button>`).join('')}</div>
+      <table><thead><tr><th>Code</th><th>Units</th><th>wRVU</th><th>$</th></tr></thead><tbody>${pr.map(([k,p])=>`<tr><td>${esc(k)}</td><td class="num">${p.q}</td><td class="num">${f2(p.w)}</td><td class="num">${usd(p.w*c)}</td></tr>`).join('')}</tbody></table></div>`}
+    return `<div class="wr"><button class="wh" data-wk="${r.w}" aria-expanded="${open}"><span class="lb">${sd(r.w)}–${sd(addD(r.w,6)).replace(/^[A-Za-z]+ /,m=>sd(r.w).startsWith(m)?'':m)}<br><span class="mut" style="font-weight:400">${r.ds.length} day${r.ds.length==1?'':'s'}</span></span><span class="trk"><i style="width:${(r.tot/mx*100).toFixed(1)}%"></i></span><span class="v num">${f2(r.tot)}<small>${usd(r.pace)}/yr</small></span></button>${det}</div>`}).join('');
+}
+
+function renderProjInputs(){for(const i of document.querySelectorAll('#pform [data-s]'))if(document.activeElement!==i)i.value=S.settings[i.dataset.s]}
+function renderProj(){
+  const st=stats(),c=cf(),base=num(S.settings.base);
+  const tl=t=>st.a[t]==null?'<span class="mut">no days yet — using overall avg</span>':`<b class="num">${f2(st.a[t])}</b> <span class="mut">(${st.cnt[t]} day${st.cnt[t]==1?'':'s'})</span>`;
+  let g='';
+  if(base>0&&c>0){const be=base/c,need=st.annDays?be/st.annDays:0,diff=st.comp-base;
+    g=`<div class="gap ${diff<0?'short':''}">Guarantee ${usd(base)} = <b class="num">${Math.round(be).toLocaleString()}</b> wRVU/yr, or <b class="num">${f2(need)}</b> per clinical day. ${st.n?(diff>=0?`Current pace clears it by <b class="num">${usd(diff)}</b>.`:`Current pace is <b class="num">${usd(-diff)}</b> short.`):''}</div>`}
+  const wi=S.settings.wi===''?null:num(S.settings.wi),wiv=wi??(st.n?Math.round(st.perDay*100)/100:'');
+  const tbl=[5000,6000,7000,8000,9000,10000].map(a=>`<tr><td class="num">${a.toLocaleString()}</td><td class="num">${st.annDays?f2(a/st.annDays):'—'}</td><td class="num">${usd(a*c)}</td>${base>0?`<td class="num">${usd(Math.max(base,a*c))}</td>`:''}</tr>`).join('');
+  $('#pout').innerHTML=`<h2>Projected compensation</h2>
+  <div class="res"><div class="big num">${st.n?usd(st.comp):'—'}</div>
+  <div class="sub"><div><span>Annual wRVU</span><b class="num">${st.n?Math.round(st.annW).toLocaleString():'—'}</b></div><div><span>Per week</span><b class="num">${st.n?f2(st.wkW):'—'}</b></div><div><span>Clinical days</span><b class="num">${f2(st.annDays).replace(/\.00$/,'')}</b></div></div></div>
+  ${st.n?'':'<p class="mut">Log at least one day to project from your own numbers. The table below works now.</p>'}
+  ${g}
+  <h2>Basis <small>${st.n} logged day${st.n==1?'':'s'} · ${f2(st.tot)} wRVU</small></h2>
+  <table><tbody>
+  <tr><td>Avg clinic day</td><td>${tl('clinic')}</td></tr>
+  <tr><td>Avg procedure day</td><td>${tl('procedure')}</td></tr>
+  <tr><td>Avg mixed day</td><td>${tl('mixed')}</td></tr>
+  <tr><td>Weeks worked</td><td class="num">${st.weeksW} × ${st.dpw} days − ${num(S.settings.hol)} holidays</td></tr>
+  <tr><td>Logged to date</td><td class="num">${usd(st.tot*c)}</td></tr>
+  </tbody></table>
+  <h2>What if</h2>
+  <div class="form"><label class="full">Average wRVU per clinical day<input type="number" inputmode="decimal" step="0.1" min="0" id="wi" value="${wiv}"></label></div>
+  <div class="gap" id="wigap">${wiText()}</div>
+  <h2>Annual wRVU targets <small>at ${usd2(c)}/wRVU</small></h2>
+  <table><thead><tr><th>wRVU/yr</th><th>Per day</th><th>Production $</th>${base>0?'<th>With guarantee</th>':''}</tr></thead><tbody>${tbl}</tbody></table>`;
+}
+
+function wiText(){const st=stats(),c=cf(),base=num(S.settings.base),wi=S.settings.wi===''?st.perDay:num(S.settings.wi),a=wi*st.annDays;
+  return `${f2(wi)} wRVU/day × ${f2(st.annDays).replace(/\.00$/,'')} days = <b class="num">${Math.round(a).toLocaleString()}</b> wRVU → <b class="num">${usd(a*c)}</b>${base>0?` · paid ${usd(Math.max(base,a*c))} with guarantee`:''}`}
+function renderCodes(){
+  const q=$('#cq').value.trim().toLowerCase();
+  const list=S.codes.filter(k=>!q||(k.c+' '+k.d+' '+k.cat).toLowerCase().includes(q));
+  $('#ccount').textContent=S.codes.length+' codes';
+  $('#clist').innerHTML=list.map(k=>`<div class="cl"><div><b>${esc(k.c)}</b><small>${esc(k.d)} · ${esc(k.cat)}${k.addon?' · add-on':''}</small></div><input type="number" inputmode="decimal" step="0.01" min="0" value="${k.w}" data-w="${esc(k.c)}" aria-label="wRVU for ${esc(k.c)}"><button class="x" data-del="${esc(k.c)}" aria-label="Delete ${esc(k.c)}">×</button></div>`).join('')||'<div class="empty">No codes match.</div>';
+}
+
+function show(t){tab=t;for(const b of document.querySelectorAll('#nav button'))b.classList.toggle('on',b.dataset.tab===t);
+  for(const[id,n] of [['v-day','day'],['v-weeks','weeks'],['v-proj','proj'],['v-codes','codes']])$('#'+id).hidden=n!==t;
+  if(t==='day'){renderGrid();renderTally()}if(t==='weeks')renderWeeks();if(t==='proj'){renderProjInputs();renderProj()}if(t==='codes')renderCodes();
+  window.scrollTo(0,0)}
+function confirm2(key,btn,label,fn){const now=Date.now();if(arm[key]&&now-arm[key]<3500){arm[key]=0;btn.textContent=label;fn()}else{arm[key]=now;btn.textContent='Tap again to confirm';setTimeout(()=>{if(arm[key]===now){arm[key]=0;btn.textContent=label}},3500)}}
+function dl(name,text,type){try{const u=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('Download started — use Copy if nothing saved',false)}catch(e){toast('Download blocked here — use Copy backup',false)}}
+function csv(){const c=cf(),r=[['date','day_type','code','description','modifier','units','wrvu_each','wrvu_total','dollars']];
+  for(const k of Object.keys(S.days).sort()){const d=S.days[k];for(const l of d.items){const kk=codeOf(l.c);r.push([k,d.type,l.c,kk?kk.d:'',l.m?'-'+l.m:'',l.q,f2(unitW(l)),f2(lw(l)),(lw(l)*c).toFixed(2)])}}
+  return r.map(x=>x.map(v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':v).join(',')).join('\n')}
+function restore(text){try{const r=JSON.parse(text);if(!valid(r))throw 0;S=norm(r);save();cat=null;show(tab);renderHead();toast(`Restored ${logged().length} logged days`,false)}catch(e){toast('That doesn’t look like a wRVU backup',false)}}
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;const D=t.dataset;
+  if(D.add){snap();const d=getDay(cur,true),k=codeOf(D.add);const l=d.items.find(x=>x.c===D.add&&!x.m);if(l)l.q++;else d.items.push({c:D.add,m:'',q:1,w:k.w,d:k.d});commit();toast(`+1 ${D.add} · ${f2(k.w)} wRVU`,true)}
+  else if(D.inc!=null){snap();getDay(cur).items[+D.inc].q++;commit()}
+  else if(D.dec!=null){snap();const d=getDay(cur),l=d.items[+D.dec];l.q--;if(l.q<=0){d.items.splice(+D.dec,1);toast(`Removed ${l.c}`,true)}commit()}
+  else if(D.cat){cat=D.cat;$('#q').value='';renderGrid()}
+  else if(D.type){const d=getDay(cur,true);d.type=D.type;save();renderHead();renderGrid()}
+  else if(D.tab)show(D.tab);
+  else if(D.wk){openWk=openWk===D.wk?null:D.wk;renderWeeks()}
+  else if(D.go){cur=D.go;show('day');renderHead()}
+  else if(D.del){const c=D.del;confirm2('del'+c,t,'×',()=>{S.codes=S.codes.filter(k=>k.c!==c);save();renderCodes();toast(`Deleted ${c} from library`,false)})}
+});
+$('#prev').onclick=()=>{cur=addD(cur,-1);cat=null;renderDayAll()};
+$('#next').onclick=()=>{cur=addD(cur,1);cat=null;renderDayAll()};
+$('#dpick').onchange=e=>{if(e.target.value){cur=e.target.value;cat=null;renderDayAll()}};
+$('#tundo').onclick=()=>{if(!undo)return;if(undo.day)S.days[undo.date]=undo.day;else delete S.days[undo.date];cur=undo.date;undo=null;save();renderDayAll();$('#toast').classList.remove('show')};
+$('#q').oninput=renderGrid;
+$('#note').oninput=e=>{const d=getDay(cur,true);d.note=e.target.value;prune();save()};
+$('#clr').onclick=e=>confirm2('clr',e.target,'Clear this day',()=>{snap();delete S.days[cur];save();renderDayAll();toast('Day cleared',true)});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.mod!=null){snap();getDay(cur).items[+t.dataset.mod].m=t.value;commit()}
+  else if(t.dataset.w){const k=codeOf(t.dataset.w);if(k){k.w=Math.max(0,num(t.value));save();renderHead();toast(`${k.c} set to ${f2(k.w)} wRVU`,false)}}
+});
+$('#pform').oninput=e=>{const s=e.target.dataset.s;if(!s)return;S.settings[s]=e.target.value===''?'':num(e.target.value);save();renderProj();renderHead()};
+$('#v-proj').addEventListener('input',e=>{if(e.target.id==='wi'){S.settings.wi=e.target.value;save();$('#wigap').innerHTML=wiText()}});
+$('#cq').oninput=renderCodes;
+$('#addc').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),c=String(f.get('c')).trim().toUpperCase();if(!c)return;
+  const k={c,d:String(f.get('d')).trim(),w:Math.max(0,num(f.get('w'))),cat:String(f.get('cat')),addon:!!f.get('a')};
+  const i=S.codes.findIndex(x=>x.c===c);if(i>=0)S.codes[i]=k;else S.codes.push(k);save();e.target.reset();renderCodes();toast(`${c} ${i>=0?'updated':'added'}`,false)};
+$('#dcsv').onclick=()=>dl(`wrvu-log-${today()}.csv`,csv(),'text/csv');
+$('#djson').onclick=()=>dl(`wrvu-backup-${today()}.json`,JSON.stringify(S),'application/json');
+$('#cjson').onclick=()=>{const s=JSON.stringify(S);$('#io').value=s;try{navigator.clipboard.writeText(s).then(()=>toast('Backup copied',false),()=>{$('#io').select();toast('Text selected — copy it manually',false)})}catch(e){$('#io').select();toast('Text selected — copy it manually',false)}};
+$('#rjson').onclick=e=>{const v=$('#io').value.trim();if(!v){toast('Paste backup text first',false);return}confirm2('rj',e.target,'Restore pasted text',()=>restore(v))};
+$('#fin').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>restore(String(r.result));r.readAsText(f);e.target.value=''};
+$('#rcodes').onclick=e=>confirm2('rc',e.target,'Reset code values',()=>{const cust=S.codes.filter(k=>!DEF.some(d=>d[0]===k.c));S.codes=defCodes().concat(cust);save();renderCodes();renderHead();toast('Default values restored; custom codes kept',false)});
+$('#wipe').onclick=e=>confirm2('wp',e.target,'Erase all data',()=>{S=fresh();save();cat=null;show('day');renderHead();toast('All data erased',false)});
+
+renderHead();show('day');
+try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+}
+</script>
+</body>
+</html>
