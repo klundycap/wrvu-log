@@ -1,5 +1,5 @@
 // Offline cache for the wRVU Log app. Bump C when you replace index.html.
-const C = 'wrvu-v1';
+const C = 'wrvu-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>wRVU log</title>
-<meta name="claude:search" content="A phone-friendly wRVU logger and compensation calculator for clinic days and interventional pain procedure days. Tap CPT codes to tally work RVUs per code and per day, convert them to dollars at a chosen rate per wRVU, and project annual compensation from weekly pace. Deep green header with large live totals, bottom tab bar; installable as a home-screen web app, like a productivity tracker.">
+<meta name="claude:search" content="A phone-friendly wRVU logger and compensation calculator for clinic and interventional pain procedure work. Tap CPT codes to tally work RVUs per code and per day, convert them to dollars at a chosen rate per wRVU, and project annual compensation from weekly pace. Deep green header with large live totals, bottom tab bar; installable as a home-screen web app, like a productivity tracker.">
 <meta name="theme-color" content="#00463c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -42,9 +42,6 @@ button{cursor:pointer}
 .dnav button{width:44px;height:44px;border:0;border-radius:12px;background:#ffffff1a;color:var(--lime);font-size:20px}
 .dl{position:relative;flex:1;text-align:center;font-weight:600;font-size:17px;padding:8px;border-radius:12px}
 .dl input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
-.seg{display:flex;gap:4px;background:#00000033;border-radius:12px;padding:4px;margin-top:12px}
-.seg button{flex:1;min-height:40px;border:0;border-radius:9px;background:none;color:#e6f5c8cc;font-weight:600;font-size:15px}
-.seg button.on{background:var(--lime);color:var(--g)}
 .tot{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:16px;flex-wrap:wrap}
 .big{font-size:clamp(56px,17vw,88px);font-weight:700;line-height:.95;letter-spacing:-.02em}
 .big small{font-size:18px;font-weight:600;letter-spacing:0;margin-left:6px;opacity:.75}
@@ -58,9 +55,6 @@ button{cursor:pointer}
     <button id="prev" aria-label="Previous day">‹</button>
     <div class="dl"><span id="dlab"></span><input type="date" id="dpick" aria-label="Pick date"></div>
     <button id="next" aria-label="Next day">›</button>
-  </div>
-  <div class="seg" id="dtype">
-    <button data-type="clinic">Clinic</button><button data-type="procedure">Procedure</button><button data-type="mixed">Mixed</button>
   </div>
   <div class="tot">
     <div class="big num"><span id="tw">0.00</span><small>wRVU</small></div>
@@ -154,9 +148,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:7px 4px;b
     <h2>Assumptions</h2>
     <div class="form" id="pform">
       <label class="full">Conversion rate ($ per wRVU)<input type="number" inputmode="decimal" step="0.01" min="0" data-s="cf"></label>
-      <label>Clinic days / week<input type="number" inputmode="decimal" step="0.5" min="0" data-s="dC"></label>
-      <label>Procedure days / week<input type="number" inputmode="decimal" step="0.5" min="0" data-s="dP"></label>
-      <label>Mixed days / week<input type="number" inputmode="decimal" step="0.5" min="0" data-s="dM"></label>
+      <label>Days worked / week<input type="number" inputmode="decimal" step="0.5" min="0" data-s="d"></label>
       <label>Vacation weeks<input type="number" inputmode="decimal" step="0.5" min="0" data-s="vac"></label>
       <label>CME weeks<input type="number" inputmode="decimal" step="0.5" min="0" data-s="cme"></label>
       <label>Holidays (days)<input type="number" inputmode="decimal" step="1" min="0" data-s="hol"></label>
@@ -247,12 +239,12 @@ const DEF=[
 ];
 const KEY='wrvu-log-v1',MOD={'':1,'50':1.5,'51':0.5},CATS=['Frequent','E/M','Spine','RFA','Joint/Nerve','Guidance','Neuromod','Custom'];
 const defCodes=()=>DEF.map(([c,d,w,cat,a])=>({c,d,w,cat,addon:!!a}));
-const defSet={cf:60,dC:2,dP:2,dM:0,vac:5,cme:1,hol:6,base:0,wi:''};
+const defSet={cf:60,d:4,vac:5,cme:1,hol:6,base:0,wi:''};
 const fresh=()=>({v:1,settings:{...defSet},codes:defCodes(),days:{}});
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function valid(r){return r&&r.v===1&&typeof r.days==='object'}
-function norm(r){r.settings={...defSet,...(r.settings||{})};if(!Array.isArray(r.codes)||!r.codes.length)r.codes=defCodes();r.days=r.days||{};for(const k in r.days){const d=r.days[k];d.items=Array.isArray(d.items)?d.items:[];d.type=d.type||'clinic';d.note=d.note||''}return r}
+function norm(r){const o=r.settings||{};if(o.d==null&&(o.dC!=null||o.dP!=null||o.dM!=null))o.d=(+o.dC||0)+(+o.dP||0)+(+o.dM||0);delete o.dC;delete o.dP;delete o.dM;r.settings={...defSet,...o};if(!Array.isArray(r.codes)||!r.codes.length)r.codes=defCodes();r.days=r.days||{};for(const k in r.days){const d=r.days[k];d.items=Array.isArray(d.items)?d.items:[];delete d.type;d.note=d.note||''}return r}
 function load(){try{const r=JSON.parse(localStorage.getItem(KEY)||'null');if(valid(r))return norm(r)}catch(e){}return fresh()}
 let S=load();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -272,31 +264,24 @@ const f2=x=>(Math.round(x*100)/100).toFixed(2);
 const usd=x=>(x<0?'−$':'$')+Math.round(Math.abs(x)).toLocaleString('en-US');
 const usd2=x=>'$'+x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
-const getDay=(s,make)=>{let d=S.days[s];if(!d&&make)d=S.days[s]={type:defType(s),items:[],note:''};return d};
-function defType(s){const p=S.days[addD(s,-7)];return p?p.type:'clinic'}
+const getDay=(s,make)=>{let d=S.days[s];if(!d&&make)d=S.days[s]={items:[],note:''};return d};
 const logged=()=>Object.entries(S.days).filter(([,d])=>d.items.length);
 const cf=()=>num(S.settings.cf);
 
 function stats(){
-  const L=logged(),by={clinic:[],procedure:[],mixed:[]};let tot=0;
-  for(const[,d] of L){const w=dw(d);tot+=w;(by[d.type]||by.clinic).push(w)}
-  const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
-  const all=L.length?tot/L.length:0,st=S.settings;
-  const a={clinic:avg(by.clinic),procedure:avg(by.procedure),mixed:avg(by.mixed)};
-  const dC=num(st.dC),dP=num(st.dP),dM=num(st.dM),dpw=dC+dP+dM;
+  const L=logged();let tot=0;for(const[,d] of L)tot+=dw(d);
+  const st=S.settings,perDay=L.length?tot/L.length:0,dpw=num(st.d);
   const weeksW=Math.max(0,52-num(st.vac)-num(st.cme));
   const annDays=Math.max(0,weeksW*dpw-num(st.hol));
-  const wkW=dC*(a.clinic??all)+dP*(a.procedure??all)+dM*(a.mixed??all);
-  const perDay=dpw?wkW/dpw:0,annW=perDay*annDays;
-  return{n:L.length,tot,all,a,cnt:{clinic:by.clinic.length,procedure:by.procedure.length,mixed:by.mixed.length},dpw,weeksW,annDays,wkW,perDay,annW,comp:annW*cf()};
+  const wkW=perDay*dpw,annW=perDay*annDays;
+  return{n:L.length,tot,dpw,weeksW,annDays,wkW,perDay,annW,comp:annW*cf()};
 }
 
 function renderHead(){
-  const d=getDay(cur),w=dw(d),t=d?d.type:defType(cur);
+  const d=getDay(cur),w=dw(d);
   const isT=cur===today();
   $('#dlab').textContent=pd(cur).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+(isT?' · Today':'');
   $('#dpick').value=cur;
-  for(const b of document.querySelectorAll('#dtype button'))b.classList.toggle('on',b.dataset.type===t);
   $('#tw').textContent=f2(w);$('#td').textContent=usd2(w*cf());
   const ws=wkOf(cur);let ww=0,wd=0;
   for(let i=0;i<7;i++){const x=S.days[addD(ws,i)];if(x&&x.items.length){ww+=dw(x);wd++}}
@@ -306,8 +291,8 @@ function renderHead(){
 
 function freq(){const m={};for(const[,d] of logged())for(const l of d.items)m[l.c]=(m[l.c]||0)+l.q;return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,12).map(e=>e[0])}
 function renderGrid(){
-  const fq=freq(),t=(getDay(cur)||{type:defType(cur)}).type;
-  if(!cat)cat=fq.length>=4?'Frequent':(t==='clinic'?'E/M':'Spine');
+  const fq=freq();
+  if(!cat)cat=fq.length>=4?'Frequent':'E/M';
   const cats=CATS.filter(c=>c==='Frequent'?fq.length:S.codes.some(k=>k.cat===c));
   if(!cats.includes(cat))cat=cats[0]||'E/M';
   $('#chips').innerHTML=cats.map(c=>`<button data-cat="${esc(c)}" class="${c===cat?'on':''}">${esc(c)}</button>`).join('');
@@ -346,7 +331,7 @@ function renderWeeks(){
     if(open){const pc={};for(const[,d] of r.ds)for(const l of d.items){const p=pc[l.c]||(pc[l.c]={q:0,w:0});p.q+=l.q;p.w+=lw(l)}
       const pr=Object.entries(pc).sort((a,b)=>b[1].w-a[1].w);
       det=`<div class="wd"><div class="kv"><div><span>Dollars</span><b class="num">${usd(r.tot*c)}</b></div><div><span>Per day</span><b class="num">${f2(r.tot/r.ds.length)}</b></div><div><span>Annual pace</span><b class="num">${usd(r.pace)}</b></div></div>
-      <div class="dlist">${r.ds.map(([k,d])=>`<button data-go="${k}">${pd(k).toLocaleDateString('en-US',{weekday:'short'})} ${sd(k)} · ${d.type[0].toUpperCase()} · <b class="num">${f2(dw(d))}</b></button>`).join('')}</div>
+      <div class="dlist">${r.ds.map(([k,d])=>`<button data-go="${k}">${pd(k).toLocaleDateString('en-US',{weekday:'short'})} ${sd(k)} · <b class="num">${f2(dw(d))}</b></button>`).join('')}</div>
       <table><thead><tr><th>Code</th><th>Units</th><th>wRVU</th><th>$</th></tr></thead><tbody>${pr.map(([k,p])=>`<tr><td>${esc(k)}</td><td class="num">${p.q}</td><td class="num">${f2(p.w)}</td><td class="num">${usd(p.w*c)}</td></tr>`).join('')}</tbody></table></div>`}
     return `<div class="wr"><button class="wh" data-wk="${r.w}" aria-expanded="${open}"><span class="lb">${sd(r.w)}–${sd(addD(r.w,6)).replace(/^[A-Za-z]+ /,m=>sd(r.w).startsWith(m)?'':m)}<br><span class="mut" style="font-weight:400">${r.ds.length} day${r.ds.length==1?'':'s'}</span></span><span class="trk"><i style="width:${(r.tot/mx*100).toFixed(1)}%"></i></span><span class="v num">${f2(r.tot)}<small>${usd(r.pace)}/yr</small></span></button>${det}</div>`}).join('');
 }
@@ -354,7 +339,6 @@ function renderWeeks(){
 function renderProjInputs(){for(const i of document.querySelectorAll('#pform [data-s]'))if(document.activeElement!==i)i.value=S.settings[i.dataset.s]}
 function renderProj(){
   const st=stats(),c=cf(),base=num(S.settings.base);
-  const tl=t=>st.a[t]==null?'<span class="mut">no days yet — using overall avg</span>':`<b class="num">${f2(st.a[t])}</b> <span class="mut">(${st.cnt[t]} day${st.cnt[t]==1?'':'s'})</span>`;
   let g='';
   if(base>0&&c>0){const be=base/c,need=st.annDays?be/st.annDays:0,diff=st.comp-base;
     g=`<div class="gap ${diff<0?'short':''}">Guarantee ${usd(base)} = <b class="num">${Math.round(be).toLocaleString()}</b> wRVU/yr, or <b class="num">${f2(need)}</b> per clinical day. ${st.n?(diff>=0?`Current pace clears it by <b class="num">${usd(diff)}</b>.`:`Current pace is <b class="num">${usd(-diff)}</b> short.`):''}</div>`}
@@ -367,9 +351,7 @@ function renderProj(){
   ${g}
   <h2>Basis <small>${st.n} logged day${st.n==1?'':'s'} · ${f2(st.tot)} wRVU</small></h2>
   <table><tbody>
-  <tr><td>Avg clinic day</td><td>${tl('clinic')}</td></tr>
-  <tr><td>Avg procedure day</td><td>${tl('procedure')}</td></tr>
-  <tr><td>Avg mixed day</td><td>${tl('mixed')}</td></tr>
+  <tr><td>Avg per logged day</td><td class="num"><b>${st.n?f2(st.perDay):'—'}</b></td></tr>
   <tr><td>Weeks worked</td><td class="num">${st.weeksW} × ${st.dpw} days − ${num(S.settings.hol)} holidays</td></tr>
   <tr><td>Logged to date</td><td class="num">${usd(st.tot*c)}</td></tr>
   </tbody></table>
@@ -395,8 +377,8 @@ function show(t){tab=t;for(const b of document.querySelectorAll('#nav button'))b
   window.scrollTo(0,0)}
 function confirm2(key,btn,label,fn){const now=Date.now();if(arm[key]&&now-arm[key]<3500){arm[key]=0;btn.textContent=label;fn()}else{arm[key]=now;btn.textContent='Tap again to confirm';setTimeout(()=>{if(arm[key]===now){arm[key]=0;btn.textContent=label}},3500)}}
 function dl(name,text,type){try{const u=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('Download started — use Copy if nothing saved',false)}catch(e){toast('Download blocked here — use Copy backup',false)}}
-function csv(){const c=cf(),r=[['date','day_type','code','description','modifier','units','wrvu_each','wrvu_total','dollars']];
-  for(const k of Object.keys(S.days).sort()){const d=S.days[k];for(const l of d.items){const kk=codeOf(l.c);r.push([k,d.type,l.c,kk?kk.d:'',l.m?'-'+l.m:'',l.q,f2(unitW(l)),f2(lw(l)),(lw(l)*c).toFixed(2)])}}
+function csv(){const c=cf(),r=[['date','code','description','modifier','units','wrvu_each','wrvu_total','dollars']];
+  for(const k of Object.keys(S.days).sort()){const d=S.days[k];for(const l of d.items){const kk=codeOf(l.c);r.push([k,l.c,kk?kk.d:'',l.m?'-'+l.m:'',l.q,f2(unitW(l)),f2(lw(l)),(lw(l)*c).toFixed(2)])}}
   return r.map(x=>x.map(v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':v).join(',')).join('\n')}
 function restore(text){try{const r=JSON.parse(text);if(!valid(r))throw 0;S=norm(r);save();cat=null;show(tab);renderHead();toast(`Restored ${logged().length} logged days`,false)}catch(e){toast('That doesn’t look like a wRVU backup',false)}}
 
@@ -406,7 +388,6 @@ document.addEventListener('click',e=>{
   else if(D.inc!=null){snap();getDay(cur).items[+D.inc].q++;commit()}
   else if(D.dec!=null){snap();const d=getDay(cur),l=d.items[+D.dec];l.q--;if(l.q<=0){d.items.splice(+D.dec,1);toast(`Removed ${l.c}`,true)}commit()}
   else if(D.cat){cat=D.cat;$('#q').value='';renderGrid()}
-  else if(D.type){const d=getDay(cur,true);d.type=D.type;save();renderHead();renderGrid()}
   else if(D.tab)show(D.tab);
   else if(D.wk){openWk=openWk===D.wk?null:D.wk;renderWeeks()}
   else if(D.go){cur=D.go;show('day');renderHead()}
