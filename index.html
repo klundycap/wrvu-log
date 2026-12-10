@@ -90,12 +90,22 @@ input[type=search],input[type=number],input[type=text],select,textarea{font-size
 @keyframes tbump{0%{transform:translateX(-50%) scale(1)}40%{transform:translateX(-50%) scale(1.06)}100%{transform:translateX(-50%) scale(1)}}
 .toast.show.bump{animation:tbump .3s ease-out}
 .k.combo{border-style:dashed;border-color:var(--acc)}
-:root{--imgc:light-dark(#b4532f,#ffab8f)}.imgn{display:block;color:var(--imgc);font-size:12.5px;margin-top:2px}
+:root{--imgc:light-dark(#b4532f,#ffab8f)}
+.imgc{grid-area:n;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--imgc)}
+.imgc button{min-height:36px;padding:0 12px;border-radius:10px;border:1px dashed currentColor;background:none;color:var(--imgc);font-weight:600;font-size:13.5px}
+.sheet{position:fixed;inset:0;z-index:8;display:flex;align-items:flex-end;justify-content:center;background:#0008}
+.sheet[hidden]{display:none}
+.sp{background:var(--bg);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));animation:sheetup .18s ease-out}
+@keyframes sheetup{from{transform:translateY(30px)}to{transform:none}}
+.sp h3{margin:0;font:700 20px "Inter Tight",sans-serif}.sp p{margin:4px 0 14px;font-size:14px}
+.opt{display:grid;grid-template-columns:1fr auto;gap:2px 10px;width:100%;text-align:left;padding:12px 14px;min-height:60px;margin-bottom:8px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.opt b{font-size:16.5px}.opt small{grid-column:1;color:var(--mut);font-size:13px}.opt i{grid-row:1/3;grid-column:2;align-self:center;font-style:normal;font-weight:700;color:var(--acc)}
+.opt:active{background:var(--accbg)}.sp .btn{width:100%;margin-top:4px}
 .k:active{transform:scale(.97);background:var(--accbg)}
 .k b{font:700 17px "Inter Tight",sans-serif}.k i{font-style:normal;font-weight:600;color:var(--acc);font-size:14px}
 .k span{grid-column:1/-1;font-size:12.5px;color:var(--mut);line-height:1.3}
 .empty{padding:22px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:14px}
-.row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"c s v" "m m m";gap:8px 10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"c s v" "m m m" "n n n";gap:8px 10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .rc{grid-area:c}.rc b{font:700 17px "Inter Tight",sans-serif}.rc small{display:block;color:var(--mut);font-size:13px;line-height:1.3}
 .row select{grid-area:m;min-height:38px;padding:6px 10px;font-size:14px;width:auto;justify-self:start}
 .step{grid-area:s;display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;overflow:hidden}
@@ -193,7 +203,7 @@ textarea.io{min-height:90px;font-size:13px;font-family:ui-monospace,monospace;ma
 </style>
 <section id="v-codes" hidden>
   <h2>Code library <small id="ccount"></small></h2>
-  <p class="fine">Defaults are CY2026 Medicare work RVUs. Non-time-based procedure codes include CMS's −2.5% efficiency adjustment; E/M codes do not. Edit any value to match the RVU year in your contract — changes apply to every logged day. Modifier −50 credits 150%, −51 credits 50%. Each code only offers the modifiers it can take, add-on and guidance codes need their primary code logged that day, and procedures that don't include imaging remind you to add the guidance code (a −50 line counts as two sides). The day log can't see which patient a code belongs to, so same-patient conflicts like 64625 with 64635 aren't checked.</p>
+  <p class="fine">Defaults are CY2026 Medicare work RVUs. Non-time-based procedure codes include CMS's −2.5% efficiency adjustment; E/M codes do not. Edit any value to match the RVU year in your contract — changes apply to every logged day. Modifier −50 credits 150%, −51 credits 50%. Each code only offers the modifiers it can take, add-on and guidance codes need their primary code logged that day, and procedures that don't include imaging ask which imaging you used and log the matching code (a −50 line counts as two sides). The day log can't see which patient a code belongs to, so same-patient conflicts like 64625 with 64635 aren't checked.</p>
   <input type="search" id="cq" placeholder="Filter codes" autocomplete="off">
   <div id="clist"></div>
   <h2>Add a custom code</h2>
@@ -204,7 +214,7 @@ textarea.io{min-height:90px;font-size:13px;font-family:ui-monospace,monospace;ma
     <input type="text" name="sub" placeholder="Group (e.g. Lumbar/sacral)">
     <select name="cat"><option>Spine</option><option>RFA</option><option>Joint/Nerve</option><option>Neuromod</option><option>Guidance</option><option>E/M</option><option selected>Custom</option></select>
     <label class="chk"><input type="checkbox" name="bil"> −50 bilateral allowed</label>
-    <label class="chk"><input type="checkbox" name="noimg"> Imaging not included</label>
+    <label class="chk"><input type="checkbox" name="noimg"> Imaging not included (ask fluoro/US)</label>
     <label class="chk"><input type="checkbox" name="a"> Add-on code</label>
     <input type="text" name="req" placeholder="Add-on: primary code(s), comma-separated">
     <input type="number" name="cap" inputmode="numeric" min="1" step="1" placeholder="Max per primary side (1)">
@@ -240,6 +250,7 @@ textarea.io{min-height:90px;font-size:13px;font-family:ui-monospace,monospace;ma
   <button data-tab="proj"><svg viewBox="0 0 24 24"><path d="M4 18l6-6 4 4 6-8"/><path d="M15 8h5v5"/></svg>Projection</button>
   <button data-tab="codes"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Codes</button>
 </nav>
+<div class="sheet" id="sheet" hidden><div class="sp" role="dialog" aria-modal="true" aria-labelledby="sh-t"><h3 id="sh-t"></h3><p class="mut" id="sh-s"></p><div id="sh-o"></div><button class="btn" data-shx="1">Cancel</button></div></div>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="tundo">Undo</button></div>
 
 <script>
@@ -258,7 +269,7 @@ const DEF=[
 ['64633','RFA cervical/thoracic facet, 1st joint',3.24,'RFA','Cervical/thoracic'],['64634','RFA cervical/thoracic, each add’l joint',1.29,'RFA','Cervical/thoracic',1],
 ['64635','RFA lumbar/sacral facet, 1st joint',3.24,'RFA','Lumbar/sacral'],['64636','RFA lumbar/sacral, each add’l joint',1.13,'RFA','Lumbar/sacral',1],
 ['64625','RFA SI joint nerves',3.31,'RFA','Sacroiliac'],['64624','RFA genicular nerves',2.44,'RFA','Knee'],
-['20610','Major joint/bursa, no US',0.77,'Joint/Nerve','Joint injections'],['20611','Major joint/bursa w/ US',1.07,'Joint/Nerve','Joint injections'],['20605','Intermediate joint, no US',0.66,'Joint/Nerve','Joint injections'],
+['20610','Major joint/bursa — shoulder, hip, knee, trochanteric/subacromial bursa',0.77,'Joint/Nerve','Joint injections'],['20611','Major joint/bursa w/ ultrasound',1.07,'Joint/Nerve','Joint injections'],['20605','Intermediate joint — AC, wrist, elbow, ankle, TMJ, olecranon bursa',0.66,'Joint/Nerve','Joint injections'],['20606','Intermediate joint w/ ultrasound',0.98,'Joint/Nerve','Joint injections'],['20600','Small joint — fingers, toes',0.64,'Joint/Nerve','Joint injections'],['20604','Small joint w/ ultrasound',0.87,'Joint/Nerve','Joint injections'],
 ['64454','Genicular nerve block',1.48,'Joint/Nerve','Knee'],
 ['20552','Trigger points, 1–2 muscles',0.64,'Joint/Nerve','Trigger points & muscle'],['20553','Trigger points, 3+ muscles',0.73,'Joint/Nerve','Trigger points & muscle'],
 ['64405','Greater occipital nerve block',0.92,'Joint/Nerve','Peripheral nerves'],['64450','Other peripheral nerve block',0.73,'Joint/Nerve','Peripheral nerves'],
@@ -279,22 +290,24 @@ const RULE={G2211:{req:EM,cap:1},'99417':{req:['99205','99215'],cap:4},
  '27096':{bil:1,m51:1},'64451':{bil:1,m51:1},
  '64633':{bil:1,m51:1},'64634':{bil:1,req:['64633'],cap:1},'64635':{bil:1,m51:1},'64636':{bil:1,req:['64635'],cap:1},
  '64625':{bil:1,m51:1},'64624':{bil:1,m51:1},'64454':{bil:1,m51:1},
- '20610':{bil:1,m51:1},'20611':{bil:1,m51:1},'20605':{bil:1,m51:1},'20552':{m51:1},'20553':{m51:1},
+ '20610':{bil:1,m51:1},'20611':{bil:1,m51:1},'20605':{bil:1,m51:1},'20606':{bil:1,m51:1},'20600':{bil:1,m51:1},'20604':{bil:1,m51:1},'20552':{m51:1},'20553':{m51:1},
  '64405':{bil:1,m51:1},'64450':{bil:1,m51:1},'64510':{m51:1},'64520':{bil:1,m51:1},
- '77002':{req:['20552','20553','20610','20605'],cap:1},'76942':{req:['20552','20553','64405','64450','64510','64520'],cap:1},
+ '77002':{req:[],cap:1},'76942':{req:[],cap:1},
  '63650':{m51:1}};
 // Procedures whose code does not include imaging guidance: reminder shown when logged without the guidance code.
-const IMG={'20552':{g:['77002','76942'],t:'Imaging not included — add 77002 (fluoro) or 76942 (US) if used'},
- '20553':{g:['77002','76942'],t:'Imaging not included — add 77002 (fluoro) or 76942 (US) if used'},
- '20610':{g:['77002'],t:'Imaging not included — add 77002 if fluoro; with ultrasound log 20611 instead'},
- '20605':{g:['77002'],t:'Imaging not included — add 77002 if fluoro; with ultrasound the code is 20606'},
- '64405':{g:['76942'],t:'Imaging not included — add 76942 if ultrasound; fluoro is bundled under NCCI'},
- '64450':{g:['76942'],t:'Imaging not included — add 76942 if ultrasound; fluoro is bundled under NCCI'},
- '64510':{g:['76942'],t:'Imaging not included — add 76942 if ultrasound; fluoro is bundled under NCCI'},
- '64520':{g:['76942'],t:'Imaging not included — add 76942 if ultrasound; fluoro is bundled under NCCI'}};
+// Procedures whose code does not include imaging. Tapping one asks which imaging was used:
+// fl = fluoro add-on code; us.add = ultrasound add-on code; us.swap = the with-ultrasound version of the code.
+const IMG={'20552':{fl:'77002',us:{add:'76942'}},'20553':{fl:'77002',us:{add:'76942'}},
+ '20610':{fl:'77002',us:{swap:'20611'}},'20605':{fl:'77002',us:{swap:'20606'}},'20600':{fl:'77002',us:{swap:'20604'}},
+ '64405':{us:{add:'76942'},flNote:'Fluoro is bundled into nerve blocks under NCCI'},'64450':{us:{add:'76942'},flNote:'Fluoro is bundled into nerve blocks under NCCI'},
+ '64510':{us:{add:'76942'},flNote:'Fluoro is bundled into nerve blocks under NCCI'},'64520':{us:{add:'76942'},flNote:'Fluoro is bundled into nerve blocks under NCCI'}};
+// Codes reached through the imaging prompt instead of their own button.
+const HIDE=['20611','20606','20604','77002','76942'];
 const COMBOS=[{id:'piri',name:'Piriformis injection',codes:['20552','77002'],d:'Fluoro-guided. Both sides is still 1 × 20552.',cat:'Joint/Nerve',sub:'Trigger points & muscle'}];
-const withRule=k=>{const r=RULE[k.c]||{};return Object.assign(k,{bil:!!r.bil,m51:!!r.m51,req:r.req||null,cap:r.cap||1,img:IMG[k.c]||null})};
-const defCodes=()=>DEF.map(([c,d,w,cat,sub,a])=>withRule({c,d,w,cat,sub,addon:!!a}));
+const withRule=k=>{const r=RULE[k.c]||{};return Object.assign(k,{bil:!!r.bil,m51:!!r.m51,req:r.req||null,cap:r.cap||1,img:IMG[k.c]||null,hide:HIDE.includes(k.c)})};
+// Guidance codes may go with any code whose imaging options name them (custom codes included).
+function syncGuid(codes){for(const g of ['77002','76942']){const k=codes.find(x=>x.c===g);if(k)k.req=codes.filter(x=>x.img&&(x.img.fl===g||(x.img.us&&x.img.us.add===g))).map(x=>x.c)}}
+const defCodes=()=>{const l=DEF.map(([c,d,w,cat,sub,a])=>withRule({c,d,w,cat,sub,addon:!!a}));syncGuid(l);return l};
 const DROPPED=['62322','77003'];
 const defSet={cf:60,d:4,vac:5,cme:1,hol:6,base:0,wi:''};
 const fresh=()=>({v:1,cv:4,seen:DEF.map(x=>x[0]),settings:{...defSet},codes:defCodes(),days:{}});
@@ -305,7 +318,8 @@ function norm(r){const o=r.settings||{};if(o.d==null&&(o.dC!=null||o.dP!=null||o
   if((r.cv||1)<4){r.codes=r.codes.filter(k=>k.c!=='77003');for(const k of r.codes){const df=DEF.find(x=>x[0]===k.c);if(df)k.sub=df[4]}r.cv=4}
   if(!Array.isArray(r.seen))r.seen=r.codes.map(k=>k.c).concat(DROPPED);
   for(const df of DEF)if(!r.seen.includes(df[0])){r.seen.push(df[0]);if(!r.codes.some(k=>k.c===df[0])){const nk=defCodes().find(k=>k.c===df[0]);let ci=-1;r.codes.forEach((k,i)=>{if(k.cat===nk.cat&&k.sub===nk.sub)ci=i});r.codes.splice(ci>=0?ci+1:r.codes.length,0,nk)}}
-  for(const k of r.codes){if(DEF.some(x=>x[0]===k.c))withRule(k);if(k.bil==null)k.bil=true;if(k.m51==null)k.m51=!k.addon;k.cap=k.cap||1}
+  for(const k of r.codes){const df=DEF.find(x=>x[0]===k.c);if(df){k.d=df[1];k.cat=df[3];k.sub=df[4];k.addon=!!df[5];withRule(k)}else if(k.img&&!k.img.fl&&!k.img.us)k.img={fl:'77002',us:{add:'76942'}};if(k.bil==null)k.bil=true;if(k.m51==null)k.m51=!k.addon;k.cap=k.cap||1}
+  syncGuid(r.codes);
   for(const kk in r.days)for(const l of r.days[kk].items){const k=r.codes.find(x=>x.c===l.c);if(k&&((l.m==='50'&&!k.bil)||(l.m==='51'&&!k.m51)))l.m=''}r.days=r.days||{};for(const k in r.days){const d=r.days[k];d.items=Array.isArray(d.items)?d.items:[];delete d.type;d.note=d.note||''}return r}
 function load(){try{const r=JSON.parse(localStorage.getItem(KEY)||'null');if(valid(r))return norm(r)}catch(e){}return fresh()}
 let S=load();
@@ -337,6 +351,17 @@ function check(d,acted){
 function mutate(acted,fn,msg){snap();fn();const d=S.days[cur],err=d?check(d,acted):null;
   if(err){if(undo.day)S.days[cur]=undo.day;else delete S.days[cur];undo=null;renderDayAll();toast(err,false);return}
   commit();if(msg)toast(msg,true)}
+function addU(d,c,m=''){const k=codeOf(c),l=d.items.find(x=>x.c===c&&(x.m||'')===m);if(l)l.q++;else d.items.push({c,m,q:1,w:k.w,d:k.d})}
+const tierCount=k=>{const d=getDay(cur);return d?d.items.filter(l=>l.c===k.c||(k.img&&k.img.us&&l.c===k.img.us.swap)).reduce((a,l)=>a+l.q,0):0};
+function openImg(k){const o=k.img,fl=o.fl&&codeOf(o.fl),us=o.us&&codeOf(o.us.add||o.us.swap);
+  $('#sh-t').textContent=`${k.c} · imaging?`;$('#sh-s').textContent=k.d+(o.flNote?'. '+o.flNote+'.':'');
+  const opt=(ch,t,sub,w)=>`<button class="opt" data-pick="${esc(k.c)}:${ch}"><b>${t}</b><small>${sub}</small><i class="num">${f2(w)}</i></button>`;
+  $('#sh-o').innerHTML=opt('none','No imaging',`Logs ${esc(k.c)}`,k.w)+(fl?opt('fl','Fluoroscopy',`Logs ${esc(k.c)} + ${fl.c}`,k.w+fl.w):'')+(us?opt('us','Ultrasound',o.us.swap?`Logs ${us.c} (ultrasound version)`:`Logs ${esc(k.c)} + ${us.c}`,o.us.swap?us.w:k.w+us.w):'');
+  $('#sheet').hidden=false;const b=$('#sh-o button');if(b)b.focus()}
+function closeSheet(){$('#sheet').hidden=true}
+function logImg(k,ch){const o=k.img,c=ch==='us'&&o.us.swap?o.us.swap:k.c,n=tierCount(k)+1;pop=k.c;
+  mutate(k.c,()=>{const d=getDay(cur,true);addU(d,c);if(ch==='fl')addU(d,o.fl);if(ch==='us'&&o.us.add)addU(d,o.us.add)},
+  `${k.c} ×${n} today · ${ch==='none'?'no imaging':ch==='fl'?'+ '+o.fl:o.us.swap?'as '+o.us.swap:'+ '+o.us.add}`)}
 function canAdd(k){if(!k.req||!k.req.length)return true;const d=getDay(cur);if(!d)return false;return sidesOf(d,k.c)+1<=k.req.reduce((a,c)=>a+sidesOf(d,c),0)*k.cap}
 const unitW=l=>{const k=codeOf(l.c);return k?k.w:(l.w||0)};
 const lw=l=>unitW(l)*(MOD[l.m||'']??1)*l.q;
@@ -370,19 +395,20 @@ function renderHead(){
   const st=stats();$('#pace').textContent=st.n?usd(st.comp):'—';
 }
 
-function freq(){const m={};for(const[,d] of logged())for(const l of d.items)m[l.c]=(m[l.c]||0)+l.q;return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,12).map(e=>e[0])}
+const baseOf=c=>{const b=S.codes.find(k=>k.img&&k.img.us&&k.img.us.swap===c);return b?b.c:c};
+function freq(){const m={};for(const[,d] of logged())for(const l of d.items)if(!HIDE.includes(l.c)||baseOf(l.c)!==l.c)m[baseOf(l.c)]=(m[baseOf(l.c)]||0)+l.q;return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,12).map(e=>e[0])}
 function renderGrid(){
   const fq=freq();
   if(!cat)cat=fq.length>=4?'Frequent':'E/M';
-  const cats=CATS.filter(c=>c==='Frequent'?fq.length:S.codes.some(k=>k.cat===c));
+  const cats=CATS.filter(c=>c==='Frequent'?fq.length:S.codes.some(k=>k.cat===c&&!k.hide));
   if(!cats.includes(cat))cat=cats[0]||'E/M';
   $('#chips').innerHTML=cats.map(c=>`<button data-cat="${esc(c)}" class="${c===cat?'on':''}">${esc(c)}</button>`).join('');
   const q=$('#q').value.trim().toLowerCase();
-  let list=q?S.codes.filter(k=>srch(k.c+' '+k.d+' '+k.sub).includes(q)):cat==='Frequent'?fq.map(codeOf).filter(Boolean):S.codes.filter(k=>k.cat===cat);
+  let list=(q?S.codes.filter(k=>srch(k.c+' '+k.d+' '+k.sub).includes(q)):cat==='Frequent'?fq.map(baseOf).map(codeOf).filter(Boolean):S.codes.filter(k=>k.cat===cat)).map(k=>k.hide&&baseOf(k.c)!==k.c?codeOf(baseOf(k.c)):k).filter((k,i,a)=>k&&!k.hide&&a.indexOf(k)===i);
   $('#chips').style.opacity=q?.4:1;
   const dd=getDay(cur),cnt=c=>dd?dd.items.filter(l=>l.c===c).reduce((a,l)=>a+l.q,0):0,badge=n=>n?`<em class="cnt num">×${n}</em>`:'';
   const cbtn=c=>`<button class="k combo${pop==='combo:'+c.id?' pop':''}" data-combo="${c.id}"><b>${esc(c.name)}</b><i class="num">${f2(c.codes.reduce((a,x)=>a+codeOf(x).w,0))}</i><span>${esc(c.codes.join(' + '))} · ${esc(c.d)}</span></button>`;
-  const btn=k=>{const n=cnt(k.c);return `<button class="k${canAdd(k)?'':' dim'}${n?' has':''}${pop===k.c?' pop':''}" data-add="${esc(k.c)}"><b>${esc(k.c)}</b><i class="num">${f2(k.w)}</i><span>${esc(k.d)}</span>${badge(n)}</button>`};
+  const btn=k=>{const n=cnt(k.c)+(k.img&&k.img.us&&k.img.us.swap?cnt(k.img.us.swap):0);return `<button class="k${canAdd(k)?'':' dim'}${n?' has':''}${pop===k.c?' pop':''}" data-add="${esc(k.c)}"><b>${esc(k.c)}</b><i class="num">${f2(k.w)}</i><span>${esc(k.d)}</span>${badge(n)}</button>`};
   let html;
   if(!list.length)html='<div class="empty" style="grid-column:1/-1">No matching codes. Add it under Codes.</div>';
   else if(q||cat==='Frequent')html=list.map(btn).join('');
@@ -391,16 +417,17 @@ function renderGrid(){
   $('#grid').innerHTML=html;pop=null;
 }
 const combosFor=(cat,sub)=>COMBOS.filter(c=>c.cat===cat&&c.sub===sub&&c.codes.every(codeOf));
-function imgNote(k,d){if(!k||!k.img)return '';const g=k.img.g||[];if(g.some(x=>d.items.some(l=>l.c===x)))return '';return k.img.t}
+function imgNote(k,d){if(!k||!k.img)return false;const g=[k.img.fl,k.img.us&&k.img.us.add].filter(Boolean);return !g.some(x=>d.items.some(l=>l.c===x))}
+function imgChips(k,i){const o=k.img;return `<div class="imgc"><span>No imaging logged</span>${o.fl?`<button data-fix="${i}:fl">+ Fluoro</button>`:''}${o.us?`<button data-fix="${i}:us">+ Ultrasound</button>`:''}</div>`}
 function renderTally(){
   const d=getDay(cur),c=cf();
   if(!d||!d.items.length){$('#tally').innerHTML='<div class="empty">Nothing logged for this day yet.</div>';$('#cnt').textContent='';$('#note').value=d?d.note:'';return}
   const units=d.items.reduce((a,l)=>a+l.q,0);
   $('#cnt').textContent=`${units} unit${units==1?'':'s'} · ${d.items.length} line${d.items.length==1?'':'s'}`;
   $('#tally').innerHTML=d.items.map((l,i)=>{const k=codeOf(l.c),w=lw(l),ad=k&&k.addon;
-    return `<div class="row"><div class="rc"><b>${esc(l.c)}</b><small>${esc(k?k.d:(l.d||'Removed code'))} · ${f2(unitW(l))} ea</small>${imgNote(k,d)?`<small class="imgn">${esc(imgNote(k,d))}</small>`:''}</div>
+    return `<div class="row"><div class="rc"><b>${esc(l.c)}</b><small>${esc(k?k.d:(l.d||'Removed code'))} · ${f2(unitW(l))} ea</small></div>
     <div class="step"><button data-dec="${i}" aria-label="Remove one">−</button><span class="num">${l.q}</span><button data-inc="${i}" aria-label="Add one">+</button></div>
-    <div class="rv num"><b>${f2(w)}</b><small>${usd2(w*c)}</small></div>
+    <div class="rv num"><b>${f2(w)}</b><small>${usd2(w*c)}</small></div>${imgNote(k,d)?imgChips(k,i):''}
     ${(k&&(k.bil||k.m51))||l.m?`<div class="mods">${!k||k.bil||l.m==='50'?`<div class="lat" role="group" aria-label="Laterality"><button data-m="${i}:" class="${l.m==='50'?'':'on'}" aria-pressed="${l.m!=='50'}">Unilateral</button><button data-m="${i}:50" class="${l.m==='50'?'on':''}" aria-pressed="${l.m==='50'}">Bilateral ×1.5</button></div>`:''}${!k||k.m51||l.m==='51'?`<button class="m51 ${l.m==='51'?'on':''}" data-m="${i}:${l.m==='51'?'':'51'}" aria-pressed="${l.m==='51'}">−51 ×0.5</button>`:''}</div>`:`<small class="nomod">${k&&k.req?'Add-on · no modifier':'No modifier'}</small>`}</div>`}).join('')
     +`<div class="ftot"><span>Day total</span><span class="num">${f2(dw(d))} wRVU · ${usd2(dw(d)*c)}</span></div>`;
   if(document.activeElement!==$('#note'))$('#note').value=d.note||'';
@@ -455,7 +482,7 @@ function renderProj(){
 
 function wiText(){const st=stats(),c=cf(),base=num(S.settings.base),wi=S.settings.wi===''?st.perDay:num(S.settings.wi),a=wi*st.annDays;
   return `${f2(wi)} wRVU/day × ${f2(st.annDays).replace(/\.00$/,'')} days = <b class="num">${Math.round(a).toLocaleString()}</b> wRVU → <b class="num">${usd(a*c)}</b>${base>0?` · paid ${usd(Math.max(base,a*c))} with guarantee`:''}`}
-function ruleText(k){const p=[];if(k.bil)p.push('−50 ok');if(k.m51)p.push('−51 ok');if(!k.bil&&!k.m51&&!(k.req&&k.req.length))p.push('no modifiers');if(k.req&&k.req.length)p.push(`needs ${reqList(k)}, max ${k.cap}/side`);if(k.img)p.push('imaging not included');return p.join(' · ')}
+function ruleText(k){const p=[];if(k.bil)p.push('−50 ok');if(k.m51)p.push('−51 ok');if(!k.bil&&!k.m51&&!(k.req&&k.req.length))p.push('no modifiers');if(k.req&&k.req.length)p.push(`needs ${reqList(k)}, max ${k.cap}/side`);if(k.img)p.push('asks imaging');if(k.hide)p.push('via imaging prompt');return p.join(' · ')}
 function renderCodes(){
   const q=$('#cq').value.trim().toLowerCase();
   const list=S.codes.filter(k=>!q||(k.c+' '+k.d+' '+k.cat).toLowerCase().includes(q));
@@ -476,7 +503,11 @@ function restore(text){try{const r=JSON.parse(text);if(!valid(r))throw 0;S=norm(
 
 document.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;const D=t.dataset;
-  if(D.add){const k=codeOf(D.add),d0=getDay(cur),n=(d0?d0.items.filter(l=>l.c===D.add).reduce((a,l)=>a+l.q,0):0)+1;pop=D.add;mutate(D.add,()=>{const d=getDay(cur,true),l=d.items.find(x=>x.c===D.add&&!x.m);if(l)l.q++;else d.items.push({c:D.add,m:'',q:1,w:k.w,d:k.d})},`${D.add} ×${n} today · +${f2(k.w)} wRVU`+(k.img&&n===1?`. ${k.img.t}`:''))}
+  if(D.add&&codeOf(D.add).img){openImg(codeOf(D.add))}
+  else if(D.pick){const[c,ch]=D.pick.split(':');closeSheet();logImg(codeOf(c),ch)}
+  else if(D.shx){closeSheet()}
+  else if(D.fix){const[i,ch]=D.fix.split(':'),l=getDay(cur).items[+i],k=codeOf(l.c),o=k.img;pop=null;mutate(l.c,()=>{const d=getDay(cur);if(ch==='fl')addU(d,o.fl);else if(o.us.add)addU(d,o.us.add);else{addU(d,o.us.swap,l.m);l.q--;if(l.q<=0)d.items.splice(+i,1)}},ch==='fl'?`Added ${o.fl} fluoro`:o.us.add?`Added ${o.us.add} ultrasound`:`Changed one ${k.c} to ${o.us.swap} (ultrasound)`)}
+  else if(D.add){const k=codeOf(D.add),d0=getDay(cur),n=(d0?d0.items.filter(l=>l.c===D.add).reduce((a,l)=>a+l.q,0):0)+1;pop=D.add;mutate(D.add,()=>{const d=getDay(cur,true),l=d.items.find(x=>x.c===D.add&&!x.m);if(l)l.q++;else d.items.push({c:D.add,m:'',q:1,w:k.w,d:k.d})},`${D.add} ×${n} today · +${f2(k.w)} wRVU`)}
   else if(D.m!=null){const[i,v]=D.m.split(':'),l=getDay(cur).items[+i];if((l.m||'')!==v)mutate(l.c,()=>{l.m=v})}
   else if(D.combo){const c=COMBOS.find(x=>x.id===D.combo);pop='combo:'+c.id;mutate(c.codes[0],()=>{const d=getDay(cur,true);for(const cc of c.codes){const k=codeOf(cc),l=d.items.find(x=>x.c===cc&&!x.m);if(l)l.q++;else d.items.push({c:cc,m:'',q:1,w:k.w,d:k.d})}},`+ ${c.name}: ${c.codes.join(' + ')}`)}
   else if(D.inc!=null){const l=getDay(cur).items[+D.inc];mutate(l.c,()=>{l.q++})}
@@ -490,6 +521,8 @@ document.addEventListener('click',e=>{
 $('#prev').onclick=()=>{cur=addD(cur,-1);cat=null;renderDayAll()};
 $('#next').onclick=()=>{cur=addD(cur,1);cat=null;renderDayAll()};
 $('#dpick').onchange=e=>{if(e.target.value){cur=e.target.value;cat=null;renderDayAll()}};
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
 $('#tundo').onclick=()=>{if(!undo)return;if(undo.day)S.days[undo.date]=undo.day;else delete S.days[undo.date];cur=undo.date;undo=null;save();renderDayAll();$('#toast').classList.remove('show')};
 $('#q').oninput=renderGrid;
 $('#note').oninput=e=>{const d=getDay(cur,true);d.note=e.target.value;prune();save()};
@@ -506,14 +539,14 @@ $('#addc').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),c=Stri
   if(addon&&!req.length){toast('Add-on codes need their primary code(s)',false);return}
   const bad=req.filter(x=>!codeOf(x));if(bad.length){toast(`Unknown primary code: ${bad.join(', ')}`,false);return}
   const k={c,d:String(f.get('d')).trim(),w:Math.max(0,num(f.get('w'))),cat,sub:String(f.get('sub')||'').trim()||'Other',addon,
-    bil:!!f.get('bil'),m51:!addon&&cat!=='E/M'&&cat!=='Guidance',req:req.length?req:null,cap:Math.max(1,Math.round(num(f.get('cap')))||1),img:f.get('noimg')?{g:['77002','76942'],t:'Imaging not included \u2014 add a guidance code if used'}:null};
-  const i=S.codes.findIndex(x=>x.c===c);if(i>=0)S.codes[i]=k;else S.codes.push(k);save();e.target.reset();renderCodes();toast(`${c} ${i>=0?'updated':'added'}`,false)};
+    bil:!!f.get('bil'),m51:!addon&&cat!=='E/M'&&cat!=='Guidance',req:req.length?req:null,cap:Math.max(1,Math.round(num(f.get('cap')))||1),img:f.get('noimg')?{fl:'77002',us:{add:'76942'}}:null,hide:false};
+  const i=S.codes.findIndex(x=>x.c===c);if(i>=0)S.codes[i]=k;else S.codes.push(k);syncGuid(S.codes);save();e.target.reset();renderCodes();toast(`${c} ${i>=0?'updated':'added'}`,false)};
 $('#dcsv').onclick=()=>dl(`wrvu-log-${today()}.csv`,csv(),'text/csv');
 $('#djson').onclick=()=>dl(`wrvu-backup-${today()}.json`,JSON.stringify(S),'application/json');
 $('#cjson').onclick=()=>{const s=JSON.stringify(S);$('#io').value=s;try{navigator.clipboard.writeText(s).then(()=>toast('Backup copied',false),()=>{$('#io').select();toast('Text selected — copy it manually',false)})}catch(e){$('#io').select();toast('Text selected — copy it manually',false)}};
 $('#rjson').onclick=e=>{const v=$('#io').value.trim();if(!v){toast('Paste backup text first',false);return}confirm2('rj',e.target,'Restore pasted text',()=>restore(v))};
 $('#fin').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>restore(String(r.result));r.readAsText(f);e.target.value=''};
-$('#rcodes').onclick=e=>confirm2('rc',e.target,'Reset code values',()=>{const cust=S.codes.filter(k=>!DEF.some(d=>d[0]===k.c)&&!DROPPED.includes(k.c));S.codes=defCodes().concat(cust);save();renderCodes();renderHead();toast('Default values restored; custom codes kept',false)});
+$('#rcodes').onclick=e=>confirm2('rc',e.target,'Reset code values',()=>{const cust=S.codes.filter(k=>!DEF.some(d=>d[0]===k.c)&&!DROPPED.includes(k.c));S.codes=defCodes().concat(cust);syncGuid(S.codes);save();renderCodes();renderHead();toast('Default values restored; custom codes kept',false)});
 $('#wipe').onclick=e=>confirm2('wp',e.target,'Erase all data',()=>{S=fresh();save();cat=null;show('day');renderHead();toast('All data erased',false)});
 
 renderHead();show('day');
