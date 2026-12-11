@@ -214,7 +214,7 @@ textarea.io{min-height:90px;font-size:13px;font-family:ui-monospace,monospace;ma
     <input type="number" name="w" inputmode="decimal" step="0.01" min="0" placeholder="wRVU" required>
     <input class="full" type="text" name="d" placeholder="Description" required>
     <input type="text" name="sub" placeholder="Group (e.g. Lumbar/sacral)">
-    <select name="cat"><option>Spine</option><option>RFA</option><option>Joint/Nerve</option><option>Neuromod</option><option>Guidance</option><option>E/M</option><option selected>Custom</option></select>
+    <select name="cat"><option>Spine</option><option>Botox</option><option>RFA</option><option>Joint/Nerve</option><option>Neuromod</option><option>Guidance</option><option>E/M</option><option selected>Custom</option></select>
     <label class="chk"><input type="checkbox" name="bil"> −50 bilateral allowed</label>
     <label class="chk"><input type="checkbox" name="noimg"> Imaging not included (ask fluoro/US)</label>
     <label class="chk"><input type="checkbox" name="a"> Add-on code</label>
@@ -277,9 +277,10 @@ const DEF=[
 ['64405','Greater occipital nerve block',0.92,'Joint/Nerve','Peripheral nerves'],['64450','Other peripheral nerve block',0.73,'Joint/Nerve','Peripheral nerves'],
 ['64510','Stellate ganglion block',1.19,'Joint/Nerve','Sympathetic'],['64520','Lumbar/thoracic sympathetic block',1.32,'Joint/Nerve','Sympathetic'],
 ['77002','Fluoro guidance, needle placement (non-spine)',0.53,'Guidance','Imaging',1],['76942','Ultrasound needle guidance',0.65,'Guidance','Imaging',1],
-['63650','SCS percutaneous lead (trial/implant)',6.97,'Neuromod','Spinal cord stimulation']
+['63650','SCS percutaneous lead (trial/implant)',6.97,'Neuromod','Spinal cord stimulation'],
+['64615','Botox, bilateral head/face/neck — chronic migraine or TMJ (masseter/temporalis). Once per session.',1.80,'Botox','Chemodenervation']
 ];
-const KEY='wrvu-log-v1',MOD={'':1,'50':1.5,'51':0.5},CATS=['Frequent','E/M','Spine','RFA','Joint/Nerve','Guidance','Neuromod','Custom'];
+const KEY='wrvu-log-v1',MOD={'':1,'50':1.5,'51':0.5},CATS=['Frequent','E/M','Spine','RFA','Joint/Nerve','Botox','Guidance','Neuromod','Custom'];
 // Billing rules. bil: −50 allowed (MPFS bilateral indicator 1). m51: −51 allowed. req/cap: add-on or guidance code that needs
 // one of req logged the same day, at most cap per primary side (a −50 line counts as 2 sides). Caps of 1 follow the
 // Medicare LCD limit of 2 levels/joints per session for ESI, facet and RFA.
@@ -295,14 +296,15 @@ const RULE={G2211:{req:EM,cap:1},'99417':{req:['99205','99215'],cap:4},
  '20610':{bil:1,m51:1},'20611':{bil:1,m51:1},'20605':{bil:1,m51:1},'20606':{bil:1,m51:1},'20600':{bil:1,m51:1},'20604':{bil:1,m51:1},'20552':{m51:1},'20553':{m51:1},
  '64405':{bil:1,m51:1},'64450':{bil:1,m51:1},'64510':{m51:1},'64520':{bil:1,m51:1},
  '77002':{req:[],cap:1},'76942':{req:[],cap:1},
- '63650':{m51:1}};
+ '63650':{m51:1},'64615':{m51:1}};
 // Procedures whose code does not include imaging guidance: reminder shown when logged without the guidance code.
 // Procedures whose code does not include imaging. Tapping one asks which imaging was used:
 // fl = fluoro add-on code; us.add = ultrasound add-on code; us.swap = the with-ultrasound version of the code.
 const IMG={'20552':{fl:'77002',us:{add:'76942'}},'20553':{fl:'77002',us:{add:'76942'}},
  '20610':{fl:'77002',us:{swap:'20611'}},'20605':{fl:'77002',us:{swap:'20606'}},'20600':{fl:'77002',us:{swap:'20604'}},
  '64405':{us:{add:'76942'},flNote:'Fluoro is bundled into nerve blocks under NCCI'},'64450':{us:{add:'76942'},flNote:'Fluoro is bundled into nerve blocks under NCCI'},
- '64510':{us:{add:'76942'},flNote:'Fluoro is bundled into nerve blocks under NCCI'},'64520':{us:{add:'76942'},flNote:'Fluoro is bundled into nerve blocks under NCCI'}};
+ '64510':{us:{add:'76942'},flNote:'Fluoro is bundled into nerve blocks under NCCI'},'64520':{us:{add:'76942'},flNote:'Fluoro is bundled into nerve blocks under NCCI'},
+ '64615':{us:{add:'76942'}}};
 // Codes reached through the imaging prompt instead of their own button.
 const HIDE=['20611','20606','20604','77002','76942'];
 const COMBOS=[{id:'piri',name:'Piriformis injection',codes:['20552','77002'],d:'Fluoro-guided. Both sides is still 1 × 20552.',cat:'Joint/Nerve',sub:'Trigger points & muscle'}];
@@ -337,7 +339,7 @@ const arm={};
 const codeOf=c=>S.codes.find(x=>x.c===c);
 // Search expands abbreviations so "sacroiliac", "epidural", "medial branch" etc. find the short labels.
 const ABBR=[['SI','sacroiliac'],['ESI','epidural steroid injection'],['TFESI','transforaminal epidural'],['MBB','medial branch block'],['RFA','radiofrequency ablation neurotomy'],['SCS','spinal cord stimulator'],['US','ultrasound'],['MDM','medical decision making'],['ILESI','interlaminar epidural']];
-const srch=t=>{let x=' '+t+' ';for(const[a,f] of ABBR)if(new RegExp('\\b'+a+'\\b').test(t))x+=f+' ';return x.toLowerCase()+' '+({'64405':'occipital gon','64510':'stellate sgb','64520':'lumbar sympathetic lsb','20552':'tpi trigger','20553':'tpi trigger','27096':'sij arthrogram','64624':'genicular knee','64454':'genicular knee','20610':'knee hip shoulder','63650':'stim trial lead'}[t.split(' ')[0]]||'')};
+const srch=t=>{let x=' '+t+' ';for(const[a,f] of ABBR)if(new RegExp('\\b'+a+'\\b').test(t))x+=f+' ';return x.toLowerCase()+' '+({'64405':'occipital gon','64510':'stellate sgb','64520':'lumbar sympathetic lsb','20552':'tpi trigger','20553':'tpi trigger','27096':'sij arthrogram','64624':'genicular knee','64454':'genicular knee','20610':'knee hip shoulder','63650':'stim trial lead','64615':'botox migraine tmj masseter temporalis bruxism chemodenervation onabotulinumtoxin preempt'}[t.split(' ')[0]]||'')};
 const sidesOf=(d,c)=>d.items.filter(l=>l.c===c).reduce((a,l)=>a+l.q*(l.m==='50'?2:1),0);
 const reqList=k=>k.req.length>=8&&EM.every(c=>k.req.includes(c))?'an office E/M visit':k.req.length>3?k.req.slice(0,3).join('/')+'…':k.req.join(' or ');
 function check(d,acted){
